@@ -1,92 +1,83 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
+const BCRYPT_ROUNDS = 12;
 
+/**
+ * Seeds initial ADMIN, MOVER, CUSTOMER accounts and default Services.
+ * Safe to re-run multiple times (uses upsert).
+ */
 async function main() {
-  // 1. Admin Account
-  const adminPassword = await bcrypt.hash('Admin123!', 10);
+  const adminHash = await bcrypt.hash('Admin123!', BCRYPT_ROUNDS);
   await prisma.user.upsert({
     where: { email: 'admin@kangobox.com' },
     update: {},
     create: {
-      fullName: 'مدير Kan Go Box',
+      fullName: 'Kan Go Box Admin',
       email: 'admin@kangobox.com',
       phone: '+963900000001',
-      passwordHash: adminPassword,
-      role: Role.ADMIN,
+      passwordHash: adminHash,
+      role: UserRole.ADMIN,
+      isActive: true,
     },
   });
 
-  // 2. Three Default Packages (USD)
-  const packages = [
-    {
-      name: 'صناديقك علينا',
-      tagline: 'اقتصادية — للطلاب والانتقال الذاتي',
-      basePrice: 15,
-      includedBoxes: 15,
-      extraBoxPrice: 1,
-      storageDailyPrice: 3,
-      hasPacking: false,
-      hasTeamPacking: false,
-      hasMoving: false,
-      hasAssembly: false,
+  const moverHash = await bcrypt.hash('Mover123!', BCRYPT_ROUNDS);
+  await prisma.user.upsert({
+    where: { email: 'mover@kangobox.com' },
+    update: {},
+    create: {
+      fullName: 'Khaled Al-Shami',
+      email: 'mover@kangobox.com',
+      phone: '+963955112233',
+      passwordHash: moverHash,
+      role: UserRole.MOVER,
+      isActive: true,
     },
-    {
-      name: 'نقلة منظمة',
-      tagline: 'للشقق المتوسطة والعائلات',
-      basePrice: 55,
-      includedBoxes: 25,
-      extraBoxPrice: 1,
-      storageDailyPrice: 3,
-      hasPacking: true,
-      hasTeamPacking: false,
-      hasMoving: true,
-      hasAssembly: false,
-    },
-    {
-      name: 'انتقل وأنت مرتاح',
-      tagline: 'الباقة الشاملة — بيت 3 غرف والمكاتب',
-      basePrice: 95,
-      includedBoxes: 30,
-      extraBoxPrice: 1,
-      storageDailyPrice: 3,
-      hasPacking: true,
-      hasTeamPacking: true,
-      hasMoving: true,
-      hasAssembly: true,
-    },
-  ];
+  });
 
-  for (const pkg of packages) {
-    await prisma.package.upsert({
-      where: { name: pkg.name },
-      update: pkg,
-      create: pkg,
-    });
-  }
+  const customerHash = await bcrypt.hash('Customer123!', BCRYPT_ROUNDS);
+  await prisma.user.upsert({
+    where: { email: 'customer@kangobox.com' },
+    update: {},
+    create: {
+      fullName: 'Ahmad Al-Ali',
+      email: 'customer@kangobox.com',
+      phone: '+963912345678',
+      passwordHash: customerHash,
+      role: UserRole.CUSTOMER,
+      isActive: true,
+    },
+  });
 
-  // 3. Default Selectable Services (Checkboxes)
   const services = [
     {
-      name: 'تغليف الأدوات الهشة',
-      description: 'مواد تغليف مخصصة للزجاج والأجهزة والشاشات',
+      name: 'Fragile Items Packing',
+      description:
+        'Protective bubble wrap and cushioning for glassware and electronics',
       price: 15,
+      pricingUnit: 'FIXED',
     },
     {
-      name: 'فريق تعبئة وتوضيب الأغراض',
-      description: 'فريق متخصص لتعبئة أغراضك داخل الصناديق وترقيمها',
+      name: 'Full Packing Team',
+      description:
+        'Dedicated staff to pack and label all boxes before moving day',
       price: 20,
+      pricingUnit: 'FIXED',
     },
     {
-      name: 'سيارة وفريق نقل',
-      description: 'نقل الصناديق والأثاث من البيت القديم إلى الجديد',
+      name: 'Moving Truck & Crew',
+      description: 'Organized transport from pickup address to dropoff address',
       price: 25,
+      pricingUnit: 'FIXED',
     },
     {
-      name: 'فك وتركيب الأثاث',
-      description: 'فك غرف النوم والخزائن وإعادة تركيبها في البيت الجديد',
+      name: 'Furniture Disassembly & Assembly',
+      description:
+        'Professional disassembly and reassembly of beds and wardrobes',
       price: 20,
+      pricingUnit: 'FIXED',
     },
   ];
 
@@ -98,28 +89,14 @@ async function main() {
     });
   }
 
-  // 4. Sample Real Estate Referrals
-  const referrals = [
-    { partnerName: 'مكتب الشام للعقارات', code: 'SHAM2026', commissionPct: 10 },
-    { partnerName: 'مكتب عقار بلس', code: 'AQAR2026', commissionPct: 8 },
-  ];
-
-  for (const ref of referrals) {
-    await prisma.referral.upsert({
-      where: { code: ref.code },
-      update: {},
-      create: ref,
-    });
-  }
-
   console.log(
-    'Seed completed: Admin, 3 packages, 4 services, and 2 referrals are ready.',
+    'Seed completed: ADMIN, MOVER, CUSTOMER, and 4 Services are ready.',
   );
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
+  .catch((error) => {
+    console.error('Seed failed:', error);
     process.exit(1);
   })
   .finally(async () => {

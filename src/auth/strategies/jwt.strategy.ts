@@ -5,7 +5,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /**
- * Validates incoming Bearer JWT tokens and verifies that the user still exists in DB.
+ * Validates Bearer JWT tokens and confirms the account exists and is active.
  */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -23,12 +23,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: { sub: string; email: string; role: string }) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, role: true },
+      select: { id: true, email: true, role: true, isActive: true },
     });
 
-    if (!user) {
-      throw new UnauthorizedException('User account no longer exists');
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException(
+        'Account is inactive or no longer exists',
+      );
     }
-    return user;
+    return { id: user.id, email: user.email, role: user.role };
   }
 }
