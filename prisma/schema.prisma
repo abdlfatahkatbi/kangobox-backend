@@ -9,9 +9,9 @@ datasource db {
 
 enum Role {
   CUSTOMER
+  WORKER
   ADMIN
 }
-
 enum BookingStatus {
   PENDING
   CONFIRMED
@@ -54,6 +54,7 @@ model Package {
   extraBoxPrice     Decimal   @default(1.00) @db.Decimal(10, 2)
   storageDailyPrice Decimal   @default(3.00) @db.Decimal(10, 2)
   hasPacking        Boolean   @default(false)
+  hasTeamPacking    Boolean   @default(false)
   hasMoving         Boolean   @default(false)
   hasAssembly       Boolean   @default(false)
   isActive          Boolean   @default(true)
@@ -61,6 +62,18 @@ model Package {
   updatedAt         DateTime  @updatedAt
 
   bookings          Booking[]
+}
+
+model Service {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  price       Decimal   @db.Decimal(10, 2)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  bookings    Booking[]
 }
 
 model Referral {
@@ -97,6 +110,7 @@ model Booking {
   user          User            @relation(fields: [userId], references: [id])
   package       Package         @relation(fields: [packageId], references: [id])
   referral      Referral?       @relation(fields: [referralId], references: [id])
+  services      Service[]
   boxes         Box[]
   checklist     ChecklistTask[]
 
