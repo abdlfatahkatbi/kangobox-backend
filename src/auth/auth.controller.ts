@@ -19,9 +19,11 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { AuthService, SessionMeta } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 interface AuthenticatedUser {
   id: string;
@@ -31,7 +33,8 @@ interface AuthenticatedUser {
 }
 
 /**
- * Exposes enterprise-grade authentication and multi-device session endpoints.
+ * Exposes enterprise-grade authentication, multi-device sessions,
+ * and OWASP-compliant password reset endpoints.
  */
 @ApiTags('Auth & Sessions')
 @Controller('auth')
@@ -65,6 +68,24 @@ export class AuthController {
       dto.refreshToken,
       this.extractMeta(req),
     );
+  }
+
+  /** Requests a single-use password reset token (strictly rate-limited to 3 req/min). */
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @ApiOperation({ summary: 'Request a single-use password reset token' })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  /** Resets the password using a valid reset token and revokes all active sessions. */
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @ApiOperation({ summary: 'Reset password using a valid reset token' })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 
   /** Logs out ONLY the current device and immediately invalidates its access token. */

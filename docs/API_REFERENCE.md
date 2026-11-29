@@ -1,0 +1,96 @@
+﻿# Kan Go Box Backend - API Reference
+
+Routes use the `/api/v1` prefix. This document distinguishes implemented endpoints from proposed endpoints.
+
+## Conventions
+
+- Bearer JWT is used for protected routes.
+- `request.user` contains `id`, `email`, `role`, and `sessionId`.
+- Roles are `ADMIN`, `MOVER`, and `CUSTOMER`.
+- Mover routes require both role authorization and order assignment.
+- Public tracking and QR endpoints use field allowlists.
+- Successful responses are wrapped with `success`, `message`, and `data`.
+- Validation is strict; unknown DTO fields are rejected.
+
+## Implemented Authentication and Session APIs
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/auth/register` | Public | Register a CUSTOMER account and start a session |
+| POST | `/auth/login` | Public | Authenticate and start a device session |
+| POST | `/auth/refresh` | Public, refresh token | Rotate refresh token and issue a new pair |
+| POST | `/auth/logout` | Authenticated | Revoke the current device session |
+| POST | `/auth/logout-all` | Authenticated | Revoke all active sessions |
+| GET | `/auth/sessions` | Authenticated | List active device sessions |
+| DELETE | `/auth/sessions/:sessionId` | Authenticated | Revoke a session owned by the caller |
+| PATCH | `/auth/change-password` | Authenticated | Change password and revoke all sessions |
+| GET | `/auth/me` | Authenticated | Return safe profile fields |
+
+Password-reset DTO definitions exist, but the public password-reset endpoint workflow must be treated as incomplete until controller delivery and mail/provider behavior are confirmed.
+
+## Proposed Public APIs
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/services` | Public | List enabled services |
+| POST | `/bookings/estimate` | Public or CUSTOMER | Calculate an estimate from server catalog prices |
+| POST | `/bookings` | Public guest or CUSTOMER | Create an atomic booking |
+| GET | `/orders/track/:orderNumber` | Public | Track an order with a public field allowlist |
+| GET | `/boxes/qr/:token` | Public | Look up an approved public box view |
+
+## Proposed Administrator APIs
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/admin/services` | ADMIN | List all services |
+| POST | `/admin/services` | ADMIN | Create a service |
+| PUT | `/admin/services/:id` | ADMIN | Update service details |
+| PATCH | `/admin/services/:id/toggle` | ADMIN | Enable or disable a service |
+| DELETE | `/admin/services/:id` | ADMIN | Remove a service when allowed |
+| GET | `/admin/orders` | ADMIN | List/filter orders |
+| GET | `/admin/orders/:id` | ADMIN | Read an order |
+| PATCH | `/admin/orders/:id/assign-mover` | ADMIN | Assign or reassign an active mover |
+
+## Proposed Mover APIs
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/mover/orders` | MOVER | List only assigned orders |
+| POST | `/mover/orders/:id/decision` | Assigned MOVER | Accept or reject an assignment |
+| PATCH | `/mover/orders/:id/stage` | Assigned MOVER | Advance an accepted order stage |
+
+A rejection body requires `rejectionReason`. A stage update is only valid for an assigned accepted order and only when the current stage permits the requested next stage.
+
+## Proposed Box APIs
+
+Box routes must enforce both role and order ownership. Public responses must be separate from administrative or mover responses.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/boxes/:id` | ADMIN, assigned MOVER, permitted CUSTOMER | Read a permitted box record |
+| PATCH | `/boxes/:id` | ADMIN or permitted MOVER/CUSTOMER | Update permitted box details |
+| DELETE | `/boxes/:id` | ADMIN | Remove a box if lifecycle rules permit |
+
+Exact box mutation permissions remain a contract decision.
+
+## Standard Errors
+
+| Status | Meaning |
+|---|---|
+| 400 | Validation or malformed request |
+| 401 | Missing, invalid, expired, revoked, or reused token |
+| 403 | Valid identity without sufficient role or ownership |
+| 404 | Resource does not exist |
+| 409 | Invalid lifecycle state or uniqueness conflict |
+| 429 | Rate limit exceeded |
+
+## Open API Contract Decisions
+
+1. Public or authenticated booking estimate.
+2. Guest booking and customer association.
+3. Exact booking DTO and pricing formula.
+4. The stable public tracking response shape.
+5. The stable QR lookup response shape.
+6. Whether real-time updates use polling or WebSockets.
+7. Exact box update permissions.
+8. Final password-reset routes and delivery behavior.

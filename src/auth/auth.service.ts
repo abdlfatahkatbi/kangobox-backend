@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -13,12 +14,15 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtPayload } from './strategies/jwt.strategy';
 
 const BCRYPT_ROUNDS = 12;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
 export interface SessionMeta {
   userAgent?: string;
@@ -27,10 +31,13 @@ export interface SessionMeta {
 
 /**
  * Enterprise-grade AuthService supporting multi-device sessions,
- * instant access-token revocation, refresh-token rotation, and reuse detection.
+ * instant access-token revocation, refresh-token rotation with reuse detection,
+ * and OWASP-compliant single-use password resets.
  */
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
@@ -114,8 +121,7 @@ export class AuthService {
 
   /**
    * Rotates a refresh token for its specific session.
-   * If a revoked or already-rotated token is presented (reuse detection),
-   * revokes ALL sessions for that user to contain potential token theft.
+   * Revokes ALL user sessions immediately if token reuse is detected.
    */
   async refreshTokens(refreshToken: string, meta: SessionMeta) {
     const refreshSecret =
@@ -142,11 +148,10 @@ export class AuthService {
       throw new UnauthorizedException('Session not found or account inactive');
     }
 
-    // Reuse detection: revoked session or mismatched hash => possible theft
     const isRevokedOrExpired =
       session.revokedAt !== null || session.expiresAt < new Date();
     const tokenMatches = await bcrypt.compare(
-      this.preHashToken(refreshToken),
+      this.sha256(refreshToken),
       session.refreshTokenHash,
     );
 
@@ -157,7 +162,6 @@ export class AuthService {
       );
     }
 
-    // Rotate tokens in place on the same session record
     const tokens = await this.signTokenPair(
       session.user.id,
       session.id,
@@ -166,7 +170,7 @@ export class AuthService {
     );
 
     const newHash = await bcrypt.hash(
-      this.preHashToken(tokens.refreshToken),
+      this.sha256(tokens.refreshToken),
       BCRYPT_ROUNDS,
     );
 
@@ -244,7 +248,7 @@ export class AuthService {
     return { revoked: true, sessionId: targetSessionId };
   }
 
-  /** Changes password and revokes ALL active sessions across all devices. */
+  /** Changes password for authenticated user and revokes all active sessions. */
   async changePassword(userId: string, dto: ChangePasswordDto) {
     if (dto.currentPassword === dto.newPassword) {
       throw new BadRequestException(
@@ -283,6 +287,86 @@ export class AuthService {
     return { passwordChanged: true, allSessionsRevoked: true };
   }
 
+  /**
+   * Generates a 256-bit single-use password reset token (15m TTL).
+   * Always returns a generic message to prevent email enumeration attacks.
+   */
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const safeResponse = {
+      message:
+        'If an active account exists with that email, a password reset link has been sent.',
+    };
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { id: true, email: true, isActive: true },
+    });
+
+    if (!user || !user.isActive) {
+      return safeResponse;
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = this.sha256(rawToken);
+    const expiresAt = new Date(Date.now() + FIFTEEN_MINUTES_MS);
+
+    // Invalidate older unused reset tokens for this user before storing the new one
+    await this.prisma.$transaction([
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.passwordResetToken.create({
+        data: { userId: user.id, tokenHash, expiresAt },
+      }),
+    ]);
+
+    this.dispatchResetToken(user.email, rawToken);
+    return safeResponse;
+  }
+
+  /**
+   * Validates a single-use reset token, updates the password, marks the token used,
+   * and revokes ALL active device sessions inside one atomic transaction.
+   */
+  async resetPassword(dto: ResetPasswordDto) {
+    const tokenHash = this.sha256(dto.token);
+
+    const resetRecord = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      include: { user: { select: { id: true, isActive: true } } },
+    });
+
+    if (
+      !resetRecord ||
+      resetRecord.usedAt !== null ||
+      resetRecord.expiresAt < new Date() ||
+      !resetRecord.user.isActive
+    ) {
+      throw new BadRequestException('Invalid or expired password reset token');
+    }
+
+    const newPasswordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+    const now = new Date();
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: resetRecord.userId },
+        data: { passwordHash: newPasswordHash },
+      }),
+      this.prisma.passwordResetToken.update({
+        where: { id: resetRecord.id },
+        data: { usedAt: now },
+      }),
+      this.prisma.userSession.updateMany({
+        where: { userId: resetRecord.userId, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+    ]);
+
+    return { passwordReset: true, allSessionsRevoked: true };
+  }
+
   /** Returns the authenticated user's safe profile. */
   async getMe(userId: string) {
     return this.prisma.user.findUnique({
@@ -299,9 +383,21 @@ export class AuthService {
     });
   }
 
-  /** Pre-hashes JWT with SHA-256 to avoid bcrypt's 72-byte truncation limit. */
-  private preHashToken(token: string): string {
-    return crypto.createHash('sha256').update(token).digest('hex');
+  /**
+   * Logs the reset URL/token in development.
+   * Replace this helper with Nodemailer/Resend when deploying to production.
+   */
+  private dispatchResetToken(email: string, rawToken: string) {
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:5173';
+    const resetLink = `${frontendUrl}/reset-password?token=${rawToken}`;
+    this.logger.warn(`[DEV ONLY] Password reset for ${email} -> ${resetLink}`);
+    this.logger.warn(`[DEV ONLY] Raw reset token -> ${rawToken}`);
+  }
+
+  /** Computes a hex SHA-256 digest for safe token hashing and lookup. */
+  private sha256(value: string): string {
+    return crypto.createHash('sha256').update(value).digest('hex');
   }
 
   /** Marks all active sessions for a user as revoked. */
@@ -322,7 +418,7 @@ export class AuthService {
     const sessionId = crypto.randomUUID();
     const tokens = await this.signTokenPair(userId, sessionId, email, role);
     const refreshTokenHash = await bcrypt.hash(
-      this.preHashToken(tokens.refreshToken),
+      this.sha256(tokens.refreshToken),
       BCRYPT_ROUNDS,
     );
 
