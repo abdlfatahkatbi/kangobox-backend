@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ServicesModule } from './services/services.module';
+import { UsersModule } from './users/users.module';
 
 /**
  * Root application module registering global config, rate limiting, Prisma, and feature modules.
@@ -19,6 +20,7 @@ import { ServicesModule } from './services/services.module';
     PrismaModule,
     AuthModule,
     ServicesModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

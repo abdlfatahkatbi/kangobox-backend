@@ -7,10 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// =========================================================
-// ENUMS (Matched 1:1 with Kan Go Box Backend Team Plan)
-// =========================================================
-
 enum UserRole {
   ADMIN
   MOVER
@@ -42,36 +38,65 @@ enum RentalDurationUnit {
   WEEKS
 }
 
-// =========================================================
-// MODELS
-// =========================================================
-
 model User {
-  id           String          @id @default(uuid())
-  fullName     String
-  email        String          @unique
-  passwordHash String
-  phone        String?
-  role         UserRole        @default(CUSTOMER)
-  isActive     Boolean         @default(true)
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  id                  String               @id @default(uuid())
+  fullName            String
+  email               String               @unique
+  passwordHash        String
+  phone               String?
+  role                UserRole             @default(CUSTOMER)
+  isActive            Boolean              @default(true)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
-  customerOrders Order[]         @relation("CustomerOrders")
-  moverOrders    Order[]         @relation("MoverOrders")
-  stageLogs      OrderStageLog[]
+  sessions            UserSession[]
+  passwordResetTokens PasswordResetToken[]
+  customerOrders      Order[]              @relation("CustomerOrders")
+  moverOrders         Order[]              @relation("MoverOrders")
+  stageLogs           OrderStageLog[]
+}
+
+// Tracks each active device login independently for multi-device sessions & instant revocation
+model UserSession {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Stores SHA-256 hashed, single-use, 15-minute password reset tokens
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Service {
-  id           String         @id @default(uuid())
-  name         String         @unique
-  description  String?
-  thumbnailUrl String?
-  price        Decimal        @db.Decimal(10, 2)
-  pricingUnit  String         @default("FIXED")
-  isActive     Boolean        @default(true)
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  id            String         @id @default(uuid())
+  name          String         @unique
+  description   String?
+  thumbnailUrl  String?
+  price         Decimal        @db.Decimal(10, 2)
+  pricingUnit   String         @default("FIXED")
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   orderServices OrderService[]
 }
@@ -124,7 +149,6 @@ model OrderService {
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   service   Service @relation(fields: [serviceId], references: [id])
 
-  // Prevents attaching the same service twice to the same order
   @@unique([orderId, serviceId])
   @@index([orderId])
 }
