@@ -27,7 +27,7 @@ This document separates verified implementation from planned or proposed work. T
 - Logout, logout-all, session listing, and individual session revocation are implemented.
 - Password change revokes all active sessions.
 - JWT validation checks the user session, account state, and revocation state.
-- Password-reset DTOs and reset-token database support exist, but the reset email/endpoint workflow is not confirmed as complete.
+- Forgot/reset password endpoints and hashed, expiring reset-token handling are implemented; reset links are logged for development because no production email provider is configured.
 
 ### API infrastructure
 
@@ -39,6 +39,14 @@ This document separates verified implementation from planned or proposed work. T
 - JWT and role guards/decorators are available.
 - `request.user` from the JWT strategy contains `id`, `email`, `role`, and `sessionId`.
 
+### User management
+
+- Admin-only mover creation with a bcrypt-hashed initial password
+- Admin mover listing with optional active/inactive filtering
+- Admin mover activation and deactivation
+- Safe mover response fields; password hashes and sessions are excluded
+- Focused unit tests for creation, duplicate email, filtering, and status changes
+
 ## Not Yet Implemented or Not Verified
 
 The following modules are not all present in the source tree and should be treated as planned until implemented:
@@ -49,7 +57,6 @@ The following modules are not all present in the source tree and should be treat
 - Automatic `OrderBox` creation
 - QR generation and QR lookup
 - Box detail updates
-- Administrative user/mover management
 - Administrative order listing/detail
 - Mover assignment and reassignment
 - Mover order listing
