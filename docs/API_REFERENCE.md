@@ -26,7 +26,19 @@ Routes use the `/api/v1` prefix. This document distinguishes implemented endpoin
 | PATCH | `/auth/change-password` | Authenticated | Change password and revoke all sessions |
 | GET | `/auth/me` | Authenticated | Return safe profile fields |
 
-Password-reset DTO definitions exist, but the public password-reset endpoint workflow must be treated as incomplete until controller delivery and mail/provider behavior are confirmed.
+Password-reset endpoints are implemented, but reset links are currently logged for development. A production email provider is not configured.
+
+## Implemented User Management APIs
+
+These administrative routes require a valid bearer JWT and the `ADMIN` role.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/admin/movers` | ADMIN | Create a mover with an admin-provided initial password |
+| GET | `/admin/movers` | ADMIN | List movers; optionally filter with `?isActive=true` or `?isActive=false` |
+| PATCH | `/admin/movers/:id/status` | ADMIN | Activate or deactivate a mover |
+
+Mover responses exclude password hashes and session data. New mover passwords must meet the same minimum strength rules as customer registration.
 
 ## Proposed Public APIs
 
