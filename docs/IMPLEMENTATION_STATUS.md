@@ -1,7 +1,6 @@
 # Kan Go Box Backend — Implementation Status
 
-**Last updated:** 2026-11-29  
-**Current branch:** `main`
+**Last updated:** 2026-12-01
 
 This document separates verified implementation from planned or proposed work. Treat the Prisma schema and source code as authoritative where documentation differs.
 
@@ -12,7 +11,8 @@ This document separates verified implementation from planned or proposed work. T
 - PostgreSQL and Prisma are configured.
 - Core team ERD entities exist: `User`, `Service`, `Order`, `OrderService`, `OrderBox`, and `OrderStageLog`.
 - Authentication support entities exist: `UserSession` and `PasswordResetToken`.
-- The agreed enums are implemented in Prisma: `UserRole`, `MoverDecision`, `ExecutionStage`, `BoxStatus`, and `RentalDurationUnit`.
+- The implemented enums are `UserRole`, `MoverDecision`, `ExecutionStage`, and `BoxStatus`.
+- `PricingConfig` stores the box rental price used by the pricing service.
 - Seed data creates one `ADMIN`, one `MOVER`, one `CUSTOMER`, and four initial services.
 - Prisma migrations exist for the database history.
 
@@ -47,18 +47,24 @@ This document separates verified implementation from planned or proposed work. T
 - Safe mover response fields; password hashes and sessions are excluded
 - Focused unit tests for creation, duplicate email, filtering, and status changes
 
+### Services, pricing, and administrative orders
+
+- Service catalog management and admin pricing configuration are implemented.
+- `PricingService` calculates estimates from box rental pricing and active service catalog prices.
+- Admin order listing supports pagination and decision, execution-stage, and order-number filters.
+- Admin order details include safe customer/mover details, selected services, box summaries, and relation counts.
+- Admins can assign or reassign active movers only while the order decision is `PENDING`.
+- Order management has focused service and HTTP tests.
+
 ## Not Yet Implemented or Not Verified
 
 The following modules are not all present in the source tree and should be treated as planned until implemented:
 
-- Services CRUD and public service listing
-- Booking estimate and server-side pricing calculation
+- Public service listing and booking estimate HTTP endpoint
 - Atomic booking creation
 - Automatic `OrderBox` creation
 - QR generation and QR lookup
 - Box detail updates
-- Administrative order listing/detail
-- Mover assignment and reassignment
 - Mover order listing
 - Mover accept/reject decisions
 - Execution-stage transitions and stage logs
@@ -105,4 +111,4 @@ These decisions remain required before the final implementation contract can be 
 
 ## Recommended Next Slice
 
-Start with the Services and shared pricing foundation owned by Workstream 1, while Workstream 2 completes password-reset behavior and user/mover administration only if required for the agreed MVP. The booking module should not be started until the pricing formula and DTO contract are confirmed and a single transaction owner is named.
+Continue Workstream 2 with mover order listing and accept/reject decisions, then execution-stage transitions and tracking. Integrate with Workstream 1's single booking transaction when it is implemented; do not add another order-creation path.

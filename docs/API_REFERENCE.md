@@ -63,6 +63,16 @@ Mover responses exclude password hashes and session data. New mover passwords mu
 | GET | `/admin/orders/:id` | ADMIN | Read an order |
 | PATCH | `/admin/orders/:id/assign-mover` | ADMIN | Assign or reassign an active mover |
 
+The order-management routes below are implemented:
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/admin/orders` | ADMIN | List orders with pagination and optional decision, execution-stage, and order-number filters |
+| GET | `/admin/orders/:id` | ADMIN | Read order details, safe customer/mover details, selected services, box summaries, and relation counts |
+| PATCH | `/admin/orders/:id/assign-mover` | ADMIN | Assign or reassign an active mover while `moverDecision` is `PENDING` |
+
+The list endpoint accepts `page` (default `1`), `limit` (default `20`, maximum `100`), `moverDecision`, `executionStage`, and `orderNumber`. Assignment rejects missing or inactive movers and conflicts if the order is no longer pending. Box QR payloads are not included in order responses.
+
 ## Proposed Mover APIs
 
 | Method | Endpoint | Access | Description |

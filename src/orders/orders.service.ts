@@ -1,0 +1,168 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  MoverDecision,
+  Prisma,
+  UserRole,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { AssignMoverDto } from './dto/assign-mover.dto';
+import { QueryOrdersDto } from './dto/query-orders.dto';
+
+const orderDetailsInclude = {
+  customer: {
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      phone: true,
+    },
+  },
+  mover: {
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      phone: true,
+      isActive: true,
+    },
+  },
+  orderServices: {
+    include: {
+      service: {
+        select: {
+          id: true,
+          name: true,
+          description: true,
+        },
+      },
+    },
+  },
+  boxes: {
+    select: {
+      id: true,
+      boxCode: true,
+      boxName: true,
+      room: true,
+      isFragile: true,
+      contents: true,
+      status: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  },
+  _count: {
+    select: {
+      boxes: true,
+      stageLogs: true,
+    },
+  },
+} satisfies Prisma.OrderInclude;
+
+@Injectable()
+export class OrdersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listOrders(query: QueryOrdersDto) {
+    const where: Prisma.OrderWhereInput = {
+      ...(query.moverDecision
+        ? { moverDecision: query.moverDecision }
+        : {}),
+      ...(query.executionStage
+        ? { executionStage: query.executionStage }
+        : {}),
+      ...(query.orderNumber
+        ? { orderNumber: { contains: query.orderNumber, mode: 'insensitive' } }
+        : {}),
+    };
+    const skip = (query.page - 1) * query.limit;
+
+    const [orders, total] = await Promise.all([
+      this.prisma.order.findMany({
+        where,
+        include: orderDetailsInclude,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: query.limit,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return {
+      items: orders,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  async getOrderById(id: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      include: orderDetailsInclude,
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    return order;
+  }
+
+  async assignMover(orderId: string, dto: AssignMoverDto) {
+    return this.prisma.$transaction(async (transaction) => {
+      const mover = await transaction.user.findFirst({
+        where: {
+          id: dto.moverId,
+          role: UserRole.MOVER,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+
+      if (!mover) {
+        throw new NotFoundException('Active mover not found');
+      }
+
+      const order = await transaction.order.findUnique({
+        where: { id: orderId },
+        select: { id: true, moverDecision: true },
+      });
+
+      if (!order) {
+        throw new NotFoundException('Order not found');
+      }
+
+      if (order.moverDecision !== MoverDecision.PENDING) {
+        throw new ConflictException(
+          'Mover can only be assigned while the order decision is pending',
+        );
+      }
+
+      const update = await transaction.order.updateMany({
+        where: {
+          id: orderId,
+          moverDecision: MoverDecision.PENDING,
+        },
+        data: { moverId: mover.id },
+      });
+
+      if (update.count === 0) {
+        throw new ConflictException(
+          'Order decision changed before the mover could be assigned',
+        );
+      }
+
+      return transaction.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: orderDetailsInclude,
+      });
+    });
+  }
+}
