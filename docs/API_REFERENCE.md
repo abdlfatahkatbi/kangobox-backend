@@ -81,7 +81,18 @@ The list endpoint accepts `page` (default `1`), `limit` (default `20`, maximum `
 | POST | `/mover/orders/:id/decision` | Assigned MOVER | Accept or reject an assignment |
 | PATCH | `/mover/orders/:id/stage` | Assigned MOVER | Advance an accepted order stage |
 
-A rejection body requires `rejectionReason`. A stage update is only valid for an assigned accepted order and only when the current stage permits the requested next stage.
+The mover order-list and decision routes below are implemented:
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/mover/orders` | MOVER | List all orders assigned to the authenticated mover, including historical orders |
+| POST | `/mover/orders/:id/decision` | Assigned MOVER | Accept or reject a pending assigned order |
+
+The list endpoint supports `page` (default `1`), `limit` (default `20`, maximum `100`), `moverDecision`, and `executionStage` filters. The mover identity is taken from the access token; clients cannot provide another mover ID. Responses contain operational order, service, and box fields but exclude QR payloads and unrelated user/session data.
+
+The decision request accepts `{"decision":"ACCEPTED"}` or `{"decision":"REJECTED","rejectionReason":"..."}`. A rejection reason is required and limited to 500 characters. Decisions are one-time: only the currently assigned mover can decide an order whose current decision is `PENDING`; duplicate or concurrent decisions return `409`.
+
+A stage update is only valid for an assigned accepted order and only when the current stage permits the requested next stage.
 
 ## Proposed Box APIs
 

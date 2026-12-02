@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -10,7 +11,56 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AssignMoverDto } from './dto/assign-mover.dto';
+import { MoverDecisionDto } from './dto/mover-decision.dto';
+import { QueryMoverOrdersDto } from './dto/query-mover-orders.dto';
 import { QueryOrdersDto } from './dto/query-orders.dto';
+
+const moverOrderSelect = {
+  id: true,
+  orderNumber: true,
+  customerName: true,
+  customerPhone: true,
+  pickupAddress: true,
+  dropoffAddress: true,
+  pickupFloor: true,
+  dropoffFloor: true,
+  roomsCount: true,
+  boxesCount: true,
+  rentalDuration: true,
+  pickupScheduledAt: true,
+  scheduledAt: true,
+  moverDecision: true,
+  rejectionReason: true,
+  executionStage: true,
+  boxRentalPrice: true,
+  servicesTotal: true,
+  estimatedTotal: true,
+  createdAt: true,
+  updatedAt: true,
+  orderServices: {
+    select: {
+      id: true,
+      quantity: true,
+      unitPrice: true,
+      service: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
+  },
+  boxes: {
+    select: {
+      id: true,
+      boxCode: true,
+      boxName: true,
+      room: true,
+      isFragile: true,
+      status: true,
+    },
+  },
+} satisfies Prisma.OrderSelect;
 
 const orderDetailsInclude = {
   customer: {
@@ -162,6 +212,111 @@ export class OrdersService {
       return transaction.order.findUniqueOrThrow({
         where: { id: orderId },
         include: orderDetailsInclude,
+      });
+    });
+  }
+
+  /**
+   * Lists every order assigned to the authenticated mover, with pagination and optional lifecycle filters.
+   */
+  async listMoverOrders(moverId: string, query: QueryMoverOrdersDto) {
+    const where: Prisma.OrderWhereInput = {
+      moverId,
+      ...(query.moverDecision ? { moverDecision: query.moverDecision } : {}),
+      ...(query.executionStage ? { executionStage: query.executionStage } : {}),
+    };
+    const skip = (query.page - 1) * query.limit;
+
+    const [items, total] = await Promise.all([
+      this.prisma.order.findMany({
+        where,
+        select: moverOrderSelect,
+        orderBy: [{ scheduledAt: 'desc' }, { id: 'asc' }],
+        skip,
+        take: query.limit,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return {
+      items,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  /**
+   * Records an assigned mover's accept or reject decision exactly once.
+   */
+  async decideMoverOrder(
+    orderId: string,
+    moverId: string,
+    dto: MoverDecisionDto,
+  ) {
+    const rejectionReason = dto.rejectionReason?.trim();
+
+    if (
+      dto.decision === MoverDecision.REJECTED &&
+      (!rejectionReason || rejectionReason.length === 0)
+    ) {
+      throw new BadRequestException(
+        'A rejection reason is required when rejecting an order',
+      );
+    }
+
+    if (
+      dto.decision === MoverDecision.ACCEPTED &&
+      rejectionReason !== undefined
+    ) {
+      throw new BadRequestException(
+        'A rejection reason must not be provided when accepting an order',
+      );
+    }
+
+    return this.prisma.$transaction(async (transaction) => {
+      const order = await transaction.order.findFirst({
+        where: { id: orderId, moverId },
+        select: { id: true, moverDecision: true },
+      });
+
+      if (!order) {
+        throw new NotFoundException('Assigned order not found');
+      }
+
+      if (order.moverDecision !== MoverDecision.PENDING) {
+        throw new ConflictException(
+          'A decision has already been recorded for this order',
+        );
+      }
+
+      const update = await transaction.order.updateMany({
+        where: {
+          id: orderId,
+          moverId,
+          moverDecision: MoverDecision.PENDING,
+        },
+        data: {
+          moverDecision: dto.decision,
+          rejectionReason:
+            dto.decision === MoverDecision.REJECTED
+              ? rejectionReason
+              : null,
+        },
+      });
+
+      if (update.count === 0) {
+        throw new ConflictException(
+          'Order decision changed before your decision was recorded',
+        );
+      }
+
+      return transaction.order.findUniqueOrThrow({
+        where: { id: orderId },
+        select: moverOrderSelect,
       });
     });
   }

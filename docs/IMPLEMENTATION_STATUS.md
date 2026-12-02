@@ -56,6 +56,15 @@ This document separates verified implementation from planned or proposed work. T
 - Admins can assign or reassign active movers only while the order decision is `PENDING`.
 - Order management has focused service and HTTP tests.
 
+### Mover order decisions
+
+- Movers can list all orders assigned to their authenticated account with pagination and lifecycle filters.
+- Mover order responses exclude QR payloads and unrelated user/session fields.
+- The assigned mover can accept or reject a pending order exactly once.
+- A non-empty rejection reason is required and limited to 500 characters.
+- Conditional updates prevent unauthorized, duplicate, or racing decisions.
+- Mover order routes have focused service and HTTP tests.
+
 ## Not Yet Implemented or Not Verified
 
 The following modules are not all present in the source tree and should be treated as planned until implemented:
@@ -65,8 +74,6 @@ The following modules are not all present in the source tree and should be treat
 - Automatic `OrderBox` creation
 - QR generation and QR lookup
 - Box detail updates
-- Mover order listing
-- Mover accept/reject decisions
 - Execution-stage transitions and stage logs
 - Public order tracking
 - End-to-end integration tests for bookings and operations
