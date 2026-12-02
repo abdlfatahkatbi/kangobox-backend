@@ -1,8 +1,14 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { MoverDecision, UserRole } from '@prisma/client';
+import { ExecutionStage, MoverDecision, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AssignMoverDto } from './dto/assign-mover.dto';
+import { MoverDecisionDto } from './dto/mover-decision.dto';
+import { QueryMoverOrdersDto } from './dto/query-mover-orders.dto';
 import { QueryOrdersDto } from './dto/query-orders.dto';
 import { OrdersService } from './orders.service';
 
@@ -14,6 +20,7 @@ describe('OrdersService', () => {
       findFirst: jest.fn(),
     },
     order: {
+      findFirst: jest.fn(),
       findUnique: jest.fn(),
       updateMany: jest.fn(),
       findUniqueOrThrow: jest.fn(),
@@ -158,6 +165,190 @@ describe('OrdersService', () => {
 
     await expect(
       service.assignMover(orderId, { moverId }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transaction.order.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it('lists all orders assigned to the mover, including historical decisions', async () => {
+    const orders = [
+      { id: 'old-order', moverDecision: MoverDecision.REJECTED },
+      { id: 'new-order', moverDecision: MoverDecision.PENDING },
+    ];
+    prisma.order.findMany.mockResolvedValue(orders);
+    prisma.order.count.mockResolvedValue(2);
+
+    const query: QueryMoverOrdersDto = {
+      page: 1,
+      limit: 20,
+    };
+    const result = await service.listMoverOrders(moverId, query);
+
+    expect(prisma.order.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { moverId },
+        skip: 0,
+        take: 20,
+        orderBy: [{ scheduledAt: 'desc' }, { id: 'asc' }],
+        select: expect.not.objectContaining({
+          boxes: expect.objectContaining({
+            select: expect.objectContaining({ qrPayload: true }),
+          }),
+        }),
+      }),
+    );
+    expect(result.items).toEqual(orders);
+    expect(result.pagination.total).toBe(2);
+  });
+
+  it('applies mover decision and execution-stage filters', async () => {
+    prisma.order.findMany.mockResolvedValue([]);
+    prisma.order.count.mockResolvedValue(0);
+
+    await service.listMoverOrders(moverId, {
+      page: 1,
+      limit: 20,
+      moverDecision: MoverDecision.ACCEPTED,
+      executionStage: ExecutionStage.PACKING,
+    });
+
+    expect(prisma.order.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          moverId,
+          moverDecision: MoverDecision.ACCEPTED,
+          executionStage: ExecutionStage.PACKING,
+        },
+      }),
+    );
+  });
+
+  it('accepts a pending order assigned to the mover', async () => {
+    const acceptedOrder = {
+      id: orderId,
+      moverDecision: MoverDecision.ACCEPTED,
+      rejectionReason: null,
+    };
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      moverDecision: MoverDecision.PENDING,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 1 });
+    transaction.order.findUniqueOrThrow.mockResolvedValue(acceptedOrder);
+
+    const dto: MoverDecisionDto = {
+      decision: MoverDecision.ACCEPTED,
+    };
+    await expect(
+      service.decideMoverOrder(orderId, moverId, dto),
+    ).resolves.toEqual(acceptedOrder);
+
+    expect(transaction.order.findFirst).toHaveBeenCalledWith({
+      where: { id: orderId, moverId },
+      select: { id: true, moverDecision: true },
+    });
+    expect(transaction.order.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: orderId,
+        moverId,
+        moverDecision: MoverDecision.PENDING,
+      },
+      data: {
+        moverDecision: MoverDecision.ACCEPTED,
+        rejectionReason: null,
+      },
+    });
+  });
+
+  it('rejects a pending order only with a non-empty reason', async () => {
+    const rejectedOrder = {
+      id: orderId,
+      moverDecision: MoverDecision.REJECTED,
+      rejectionReason: 'Schedule conflict',
+    };
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      moverDecision: MoverDecision.PENDING,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 1 });
+    transaction.order.findUniqueOrThrow.mockResolvedValue(rejectedOrder);
+
+    await expect(
+      service.decideMoverOrder(orderId, moverId, {
+        decision: MoverDecision.REJECTED,
+        rejectionReason: '  Schedule conflict  ',
+      }),
+    ).resolves.toEqual(rejectedOrder);
+
+    expect(transaction.order.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          moverDecision: MoverDecision.REJECTED,
+          rejectionReason: 'Schedule conflict',
+        },
+      }),
+    );
+  });
+
+  it.each([undefined, '', '   '])(
+    'rejects a rejection decision without a meaningful reason',
+    async (rejectionReason) => {
+      await expect(
+        service.decideMoverOrder(orderId, moverId, {
+          decision: MoverDecision.REJECTED,
+          rejectionReason,
+        } as MoverDecisionDto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a rejection reason on an acceptance decision', async () => {
+    await expect(
+      service.decideMoverOrder(orderId, moverId, {
+        decision: MoverDecision.ACCEPTED,
+        rejectionReason: 'Not applicable',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not disclose orders that are not assigned to the mover', async () => {
+    transaction.order.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.decideMoverOrder(orderId, moverId, {
+        decision: MoverDecision.ACCEPTED,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(transaction.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does not allow changing a decision already made', async () => {
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      moverDecision: MoverDecision.ACCEPTED,
+    });
+
+    await expect(
+      service.decideMoverOrder(orderId, moverId, {
+        decision: MoverDecision.REJECTED,
+        rejectionReason: 'Changed my mind',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transaction.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('returns conflict when concurrent decision updates win the race', async () => {
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      moverDecision: MoverDecision.PENDING,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.decideMoverOrder(orderId, moverId, {
+        decision: MoverDecision.ACCEPTED,
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(transaction.order.findUniqueOrThrow).not.toHaveBeenCalled();
   });
