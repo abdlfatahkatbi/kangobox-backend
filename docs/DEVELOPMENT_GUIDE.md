@@ -29,9 +29,16 @@ JWT_REFRESH_SECRET="a-long-random-refresh-secret"
 JWT_REFRESH_EXPIRES_IN="7d"
 FRONTEND_URL="http://localhost:5173"
 PORT=3000
+SMTP_HOST="smtp.example.com"
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER="mailer@example.com"
+SMTP_PASS="******"
+SMTP_FROM="Kan Go Box <no-reply@example.com>"
 ```
 
 Use separate, strong production secrets for access and refresh tokens. Never commit real credentials.
+Configure SMTP with the credentials supplied by your mail provider. Use port `465` with `SMTP_SECURE=true` for implicit TLS, or port `587` with `SMTP_SECURE=false` for STARTTLS. `SMTP_USER` and `SMTP_PASS` must either both be set or both be empty.
 
 ## Commands
 
@@ -41,6 +48,7 @@ npm run build
 npm run lint
 npm run test
 npm run test:e2e
+npm run test:e2e:flow
 npx prisma format
 npx prisma validate
 npx prisma migrate dev --name <migration_name>
@@ -176,6 +184,10 @@ Prioritize tests for:
 - Public response allowlists
 
 Run the smallest relevant tests during development, then run the build and full suite before integration.
+
+`npm run test:e2e:flow` runs the real API against a temporary PostgreSQL database. It applies all migrations, seeds isolated test accounts, starts the built API on a temporary local port, and verifies booking, mover assignment and decisions, stage transitions and audit logs, box updates and QR scanning, and public tracking. The runner removes only its generated `kangobox_e2e_*` database after completion. The PostgreSQL role from `DATABASE_URL` must be allowed to create databases and connect to the `postgres` maintenance database; the configured application database is not used for test data.
+
+Password reset requests send a single-use link by SMTP. Set `SMTP_HOST`, `SMTP_FROM`, and the appropriate `SMTP_PORT`/`SMTP_SECURE` values before using `/api/v1/auth/forgot-password`; credentials are optional only for relays that do not require authentication. Delivery failures are logged without exposing whether an account exists, and the failed token is invalidated.
 
 ## Git Workflow
 

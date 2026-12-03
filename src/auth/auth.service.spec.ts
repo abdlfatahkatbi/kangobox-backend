@@ -12,6 +12,7 @@ import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PasswordResetEmailService } from '../email/password-reset-email.service';
 
 jest.mock('bcrypt', () => ({
   hash: jest.fn(),
@@ -52,6 +53,10 @@ describe('AuthService', () => {
       .mockResolvedValueOnce('refresh-token'),
   };
 
+  const passwordResetEmail = {
+    sendPasswordResetEmail: jest.fn(),
+  };
+
   const config = {
     get: jest.fn((key: string) => {
       const values: Record<string, string> = {
@@ -74,6 +79,7 @@ describe('AuthService', () => {
     });
     prisma.userSession.updateMany.mockResolvedValue({ count: 1 });
     prisma.passwordResetToken.updateMany.mockResolvedValue({ count: 1 });
+    passwordResetEmail.sendPasswordResetEmail.mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -81,6 +87,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: JwtService, useValue: jwt },
         { provide: ConfigService, useValue: config },
+        { provide: PasswordResetEmailService, useValue: passwordResetEmail },
       ],
     }).compile();
 
@@ -279,7 +286,37 @@ describe('AuthService', () => {
         }),
       }),
     );
+    expect(passwordResetEmail.sendPasswordResetEmail).toHaveBeenCalledWith(
+      'customer@example.com',
+      expect.stringMatching(
+        /^http:\/\/localhost:5173\/reset-password\?token=[a-f0-9]{64}$/,
+      ),
+    );
     expect(result.message).toContain('password reset link');
+  });
+
+  it('keeps the generic response and invalidates the token when email delivery fails', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'customer@example.com',
+      isActive: true,
+    });
+    passwordResetEmail.sendPasswordResetEmail.mockRejectedValue(
+      new Error('SMTP unavailable'),
+    );
+
+    const result = await service.forgotPassword({
+      email: 'customer@example.com',
+    });
+
+    expect(result.message).toContain('If an active account exists');
+    expect(prisma.passwordResetToken.updateMany).toHaveBeenCalledTimes(2);
+    expect(prisma.passwordResetToken.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { tokenHash: expect.any(String), usedAt: null },
+        data: { usedAt: expect.any(Date) },
+      }),
+    );
   });
 
   it('rejects an invalid password-reset token', async () => {

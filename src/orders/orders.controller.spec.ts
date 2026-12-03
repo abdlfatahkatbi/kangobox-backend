@@ -23,6 +23,7 @@ describe('OrdersController (HTTP)', () => {
     listOrders: jest.fn(),
     getOrderById: jest.fn(),
     assignMover: jest.fn(),
+    overrideOrderStage: jest.fn(),
   };
 
   beforeAll(async () => {
@@ -38,7 +39,9 @@ describe('OrdersController (HTTP)', () => {
       .useValue({
         canActivate: (context: {
           switchToHttp: () => {
-            getRequest: () => Request & { user?: { role: UserRole } };
+            getRequest: () => Request & {
+              user?: { id: string; role: UserRole };
+            };
           };
         }) => {
           const req = context.switchToHttp().getRequest();
@@ -49,6 +52,7 @@ describe('OrdersController (HTTP)', () => {
           }
 
           req.user = {
+            id: 'admin-1',
             role:
               authorization === 'Bearer admin-token'
                 ? UserRole.ADMIN
@@ -129,6 +133,26 @@ describe('OrdersController (HTTP)', () => {
     });
   });
 
+  it('corrects an order stage from the admin route', async () => {
+    const orderId = '838cbdd4-806a-442b-b3e6-fdf02f1d0df1';
+    ordersService.overrideOrderStage.mockResolvedValue({
+      id: orderId,
+      executionStage: 'PACKING',
+    });
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/admin/orders/${orderId}/stage`)
+      .set('Authorization', 'Bearer admin-token')
+      .send({ stage: 'PACKING', reason: 'Correcting an incorrect entry' })
+      .expect(200);
+
+    expect(ordersService.overrideOrderStage).toHaveBeenCalledWith(
+      orderId,
+      'admin-1',
+      { stage: 'PACKING', reason: 'Correcting an incorrect entry' },
+    );
+  });
+
   it('rejects unauthenticated requests', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/admin/orders')
@@ -158,8 +182,15 @@ describe('OrdersController (HTTP)', () => {
       .send({ moverId: 'not-a-uuid' })
       .expect(400);
 
+    await request(app.getHttpServer())
+      .patch('/api/v1/admin/orders/838cbdd4-806a-442b-b3e6-fdf02f1d0df1/stage')
+      .set('Authorization', 'Bearer admin-token')
+      .send({ stage: 'PACKING', reason: '   ' })
+      .expect(400);
+
     expect(ordersService.getOrderById).not.toHaveBeenCalled();
     expect(ordersService.assignMover).not.toHaveBeenCalled();
+    expect(ordersService.overrideOrderStage).not.toHaveBeenCalled();
   });
 
   it('rejects invalid filters and unknown query fields', async () => {

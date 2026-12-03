@@ -15,6 +15,7 @@ import { AssignMoverDto } from './dto/assign-mover.dto';
 import { MoverDecisionDto } from './dto/mover-decision.dto';
 import { QueryMoverOrdersDto } from './dto/query-mover-orders.dto';
 import { QueryOrdersDto } from './dto/query-orders.dto';
+import { UpdateAdminOrderStageDto } from './dto/update-admin-order-stage.dto';
 
 const moverOrderSelect = {
   id: true,
@@ -118,7 +119,9 @@ const orderDetailsWithStageHistoryInclude = {
   stageLogs: {
     orderBy: { changedAt: 'asc' },
     select: {
+      previousStage: true,
       stage: true,
+      reason: true,
       changedAt: true,
       actor: {
         select: {
@@ -226,6 +229,69 @@ export class OrdersService {
           'Order decision changed before the mover could be assigned',
         );
       }
+
+      return transaction.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: orderDetailsInclude,
+      });
+    });
+  }
+
+  async overrideOrderStage(
+    orderId: string,
+    adminId: string,
+    dto: UpdateAdminOrderStageDto,
+  ) {
+    const reason = dto.reason.trim();
+    if (!reason || reason.length > 500) {
+      throw new BadRequestException(
+        'A reason of 1 to 500 characters is required for an admin stage override',
+      );
+    }
+
+    return this.prisma.$transaction(async (transaction) => {
+      const order = await transaction.order.findFirst({
+        where: {
+          id: orderId,
+          moverDecision: MoverDecision.ACCEPTED,
+        },
+        select: { id: true, executionStage: true },
+      });
+
+      if (!order) {
+        throw new NotFoundException('Accepted order not found');
+      }
+
+      if (order.executionStage === dto.stage) {
+        throw new ConflictException(
+          'Order is already at the requested execution stage',
+        );
+      }
+
+      const update = await transaction.order.updateMany({
+        where: {
+          id: orderId,
+          moverDecision: MoverDecision.ACCEPTED,
+          executionStage: order.executionStage,
+        },
+        data: { executionStage: dto.stage },
+      });
+
+      if (update.count === 0) {
+        throw new ConflictException(
+          'Order stage changed before the admin override was recorded',
+        );
+      }
+
+      await transaction.orderStageLog.create({
+        data: {
+          orderId,
+          previousStage: order.executionStage,
+          stage: dto.stage,
+          reason,
+          changedBy: adminId,
+        },
+      });
 
       return transaction.order.findUniqueOrThrow({
         where: { id: orderId },
@@ -394,6 +460,7 @@ export class OrdersService {
       await transaction.orderStageLog.create({
         data: {
           orderId,
+          previousStage: order.executionStage,
           stage: nextStage,
           changedBy: moverId,
         },

@@ -8,7 +8,7 @@ The API is exposed under `/api/v1`. Swagger is available at `/api/docs`.
 
 ## Roles
 
-- **ADMIN** manages services, users, orders, and mover assignment.
+- **ADMIN** manages services, users, orders, and mover assignment, and can correct stages on accepted orders with an audited reason.
 - **MOVER** views assigned orders, decides to accept or reject them, and updates execution stages.
 - **CUSTOMER** registers, authenticates, creates bookings, and accesses permitted customer information.
 
@@ -31,7 +31,7 @@ Verified completed foundations include:
 - Helmet, CORS, throttling, and Swagger
 - Seed data for development
 
-The Services, Pricing, Bookings, Boxes, Users, Orders, and Tracking modules are not all implemented yet. Proposed API documentation must not be mistaken for delivered functionality.
+The Services, Pricing, Bookings, Boxes, Users, Orders, and Tracking modules are implemented to varying degrees; see `IMPLEMENTATION_STATUS.md` for verified scope.
 
 ## Domain Model
 
@@ -42,7 +42,7 @@ The authoritative model is `prisma/schema.prisma`.
 - `Order` - booking, decision, addresses, schedule, lifecycle, and totals
 - `OrderService` - service selection and booking-time unit price snapshot
 - `OrderBox` - individual box, box code, QR payload, details, and status
-- `OrderStageLog` - append-only stage transition audit record
+- `OrderStageLog` - append-only stage transition audit record with prior stage and optional admin correction reason
 - `UserSession` - independently revocable login session
 - `PasswordResetToken` - hashed single-use reset token record
 
@@ -65,6 +65,7 @@ Relationships:
 7. Retry only controlled uniqueness collisions.
 
 A partial booking must never remain in the database after a transaction failure.
+Creating a booking requires a bearer token for an active `CUSTOMER` account; only booking estimates are public.
 
 ## Price Integrity
 
@@ -83,11 +84,11 @@ Rules:
 - Stage updates require an accepted, assigned order.
 - Mover decisions and stage transitions require the assigned mover.
 - Stage and log writes must be atomic.
-- Stage transitions must not skip or move backwards without an approved override.
+- Movers follow the sequential stage lifecycle. Admin corrections may set a different stage on accepted orders and require a reason recorded in the audit history.
 
 ## Public Tracking
 
-Public order tracking and QR lookup must expose an explicit allowlist only. They must not expose phone numbers, full addresses, password hashes, internal identifiers, mover notes, or session data.
+Order tracking and QR responses must expose explicit field allowlists. QR lookup requires authentication and order ownership; a QR payload alone grants no access. Responses must not expose phone numbers, full addresses, password hashes, internal identifiers, mover notes, or session data.
 
 QR payloads must be random, non-guessable, and independent of sequential database IDs.
 
@@ -115,14 +116,10 @@ No two implementations may create orders independently. One named transaction en
 
 ## Open Decisions
 
-1. Is guest booking supported?
-2. What is the exact pricing formula and rounding policy?
-3. Are pickup and transport times separate?
-4. When are box details collected?
-5. Which fields are public in tracking and QR responses?
-6. Are WebSockets or polling used for updates?
-7. Can administrators override stage transitions?
-8. How should password-reset delivery work in production?
+1. What is the exact pricing formula and rounding policy?
+2. Are pickup and transport times separate?
+3. When are box details collected?
+4. Should unauthenticated QR access exist, and what allowlist should it return?
 
 ## Definition of Done
 

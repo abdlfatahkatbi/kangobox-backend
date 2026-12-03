@@ -59,7 +59,7 @@ The authoritative model is `prisma/schema.prisma`. This guide explains its invar
 - Store only a SHA-256 token hash.
 - Tokens expire after a short agreed lifetime.
 - `usedAt` prevents reuse.
-- The delivery and reset endpoint workflow must be confirmed before production use.
+- Reset links are sent via SMTP; live delivery still requires provider configuration and verification.
 
 ### `Service`
 
@@ -71,7 +71,7 @@ The authoritative model is `prisma/schema.prisma`. This guide explains its invar
 ### `Order`
 
 - `orderNumber` is unique and suitable for public tracking.
-- `customerId` is optional for the proposed guest-booking model.
+- `customerId` is nullable in the schema, but API-created bookings require an authenticated CUSTOMER and persist that identity.
 - `moverId` is optional until assignment.
 - `customerName` and `customerPhone` remain required booking contact fields.
 - `moverDecision` defaults to `PENDING`.
@@ -98,15 +98,17 @@ The authoritative model is `prisma/schema.prisma`. This guide explains its invar
 ### `OrderStageLog`
 
 - Every row records an order stage and actor.
+- `previousStage` records the state before a stage change when known.
+- Admin corrections store a required reason of up to 500 characters; ordinary mover transitions leave it null.
 - It is append-only in application logic.
 - It should be created in the same transaction as the stage update.
-- The schema does not itself prevent skipped stage transitions; the service must enforce the lifecycle.
+- Mover transitions must follow the lifecycle; admin corrections may set a different stage on accepted orders when an audit reason is provided.
 
 ## Required Invariants
 
 - Rejected orders cannot enter execution stages.
 - Execution-stage updates require `moverDecision = ACCEPTED`.
-- Stage transitions must not skip or move backwards unless an explicit override is approved.
+- Mover stage transitions must not skip or move backwards; admin corrections require a reason and audit record.
 - A mover decision or stage update requires the assigned mover identity.
 - Mover reassignment must not bypass decision/lifecycle constraints.
 - Booking creation must be a transaction across order, services, and boxes.
