@@ -67,16 +67,18 @@ This document separates verified implementation from planned or proposed work. T
 - The assigned mover can advance an accepted order through the next execution stage only.
 - Stage updates and `OrderStageLog` records are committed atomically, with concurrent updates rejected.
 
+### Public order tracking
+
+- Customers can look up an order without authentication using its high-entropy order number.
+- The response exposes only the order number, mover decision status, and current execution stage.
+- Unknown order numbers return `404`; contact details, addresses, box data, and internal IDs are excluded.
+
 ## Not Yet Implemented or Not Verified
 
 The following modules are not all present in the source tree and should be treated as planned until implemented:
 
-- Public service listing and booking estimate HTTP endpoint
-- Atomic booking creation
-- Automatic `OrderBox` creation
-- QR generation and QR lookup
+- QR lookup endpoint
 - Box detail updates
-- Public order tracking
 - End-to-end integration tests for bookings and operations
 
 ## Ownership Split
@@ -111,11 +113,10 @@ These decisions remain required before the final implementation contract can be 
 2. Exact booking pricing formula and rounding policy.
 3. Separate pickup date or a single schedule date.
 4. When box details are collected.
-5. Public tracking field allowlist.
-6. QR lookup field allowlist.
-7. WebSockets versus polling.
-8. Whether administrators may override execution-stage transitions.
-9. Password-reset delivery mechanism and endpoint behavior.
+5. QR lookup field allowlist.
+6. WebSockets versus polling.
+7. Whether administrators may override execution-stage transitions.
+8. Password-reset delivery mechanism and endpoint behavior.
 
 ## Recommended Next Slice
 
