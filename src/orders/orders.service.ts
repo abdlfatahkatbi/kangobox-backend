@@ -113,6 +113,23 @@ const orderDetailsInclude = {
   },
 } satisfies Prisma.OrderInclude;
 
+const orderDetailsWithStageHistoryInclude = {
+  ...orderDetailsInclude,
+  stageLogs: {
+    orderBy: { changedAt: 'asc' },
+    select: {
+      stage: true,
+      changedAt: true,
+      actor: {
+        select: {
+          fullName: true,
+          role: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.OrderInclude;
+
 @Injectable()
 export class OrdersService {
   constructor(private readonly prisma: PrismaService) {}
@@ -156,7 +173,7 @@ export class OrdersService {
   async getOrderById(id: string) {
     const order = await this.prisma.order.findUnique({
       where: { id },
-      include: orderDetailsInclude,
+      include: orderDetailsWithStageHistoryInclude,
     });
 
     if (!order) {

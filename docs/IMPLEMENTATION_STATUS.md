@@ -53,6 +53,7 @@ This document separates verified implementation from planned or proposed work. T
 - `PricingService` calculates estimates from box rental pricing and active service catalog prices.
 - Admin order listing supports pagination and decision, execution-stage, and order-number filters.
 - Admin order details include safe customer/mover details, selected services, box summaries, and relation counts.
+- Admin order details include chronological stage history with the stage and safe actor name/role fields.
 - Admins can assign or reassign active movers only while the order decision is `PENDING`.
 - Order management has focused service and HTTP tests.
 

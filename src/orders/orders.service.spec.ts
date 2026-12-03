@@ -94,6 +94,26 @@ describe('OrdersService', () => {
     await expect(service.getOrderById(orderId)).resolves.toEqual({
       id: orderId,
     });
+    expect(prisma.order.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: orderId },
+        include: expect.objectContaining({
+          stageLogs: {
+            orderBy: { changedAt: 'asc' },
+            select: {
+              stage: true,
+              changedAt: true,
+              actor: {
+                select: {
+                  fullName: true,
+                  role: true,
+                },
+              },
+            },
+          },
+        }),
+      }),
+    );
 
     prisma.order.findUnique.mockResolvedValue(null);
     await expect(service.getOrderById(orderId)).rejects.toBeInstanceOf(
