@@ -1,3 +1,4 @@
+
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -6,6 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { BookingsModule } from './bookings/bookings.module';
+import { BoxesModule } from './boxes/boxes.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PricingModule } from './pricing/pricing.module.js';
 import { ServicesModule } from './services/services.module';
@@ -22,6 +24,7 @@ import { UsersModule } from './users/users.module';
     PrismaModule,
     AuthModule,
     BookingsModule,
+    BoxesModule,
     PricingModule,
     ServicesModule,
     UsersModule,

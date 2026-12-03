@@ -67,8 +67,6 @@ model UserSession {
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-
-
 // Stores SHA-256 hashed, single-use, 15-minute password reset tokens
 model PasswordResetToken {
   id        String    @id @default(uuid())
@@ -155,20 +153,21 @@ model OrderService {
 }
 
 model OrderBox {
-  id         String    @id @default(uuid())
-  orderId    String
-  boxCode    String    @unique
-  qrPayload  String    @unique
-  qrImageUrl String?
-  boxName    String?
-  room       String?
-  isFragile  Boolean   @default(false)
-  contents   Json      @default("[]")
-  status     BoxStatus @default(PENDING)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id              String    @id @default(uuid())
+  orderId         String
+  boxCode         String    @unique
+  qrPayload       String    @unique
+  qrImageUrl      String?
+  qrImagePublicId String?
+  boxName         String?
+  room            String?
+  isFragile       Boolean   @default(false)
+  contents        Json      @default("[]")
+  status          BoxStatus @default(PENDING)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order            Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
 }

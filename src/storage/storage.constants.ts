@@ -1,0 +1,3 @@
+export const CLOUDINARY_CLIENT = Symbol('CLOUDINARY_CLIENT');
+export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+export const PRIVATE_IMAGE_URL_TTL_SECONDS = 5 * 60;
