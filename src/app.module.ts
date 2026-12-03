@@ -10,6 +10,7 @@ import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PricingModule } from './pricing/pricing.module.js';
 import { ServicesModule } from './services/services.module';
+import { TrackingModule } from './tracking/tracking.module';
 import { UsersModule } from './users/users.module';
 
 /**
@@ -26,6 +27,7 @@ import { UsersModule } from './users/users.module';
     OrdersModule,
     PricingModule,
     ServicesModule,
+    TrackingModule,
     UsersModule,
   ],
   controllers: [AppController],

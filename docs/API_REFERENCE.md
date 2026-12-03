@@ -40,14 +40,21 @@ These administrative routes require a valid bearer JWT and the `ADMIN` role.
 
 Mover responses exclude password hashes and session data. New mover passwords must meet the same minimum strength rules as customer registration.
 
-## Proposed Public APIs
+## Implemented Public APIs
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | GET | `/services` | Public | List enabled services |
-| POST | `/bookings/estimate` | Public or CUSTOMER | Calculate an estimate from server catalog prices |
-| POST | `/bookings` | Public guest or CUSTOMER | Create an atomic booking |
-| GET | `/orders/track/:orderNumber` | Public | Track an order with a public field allowlist |
+| POST | `/bookings/estimate` | Public | Calculate an estimate from server catalog prices |
+| POST | `/bookings` | CUSTOMER | Create an atomic booking with its boxes and price snapshots |
+| GET | `/orders/track/:orderNumber` | Public | Read only the order status and execution stage |
+
+Public tracking returns `{ orderNumber, status, stage }` only. The order number is a random, high-entropy identifier; personal contact details, addresses, box details, and internal IDs are not returned. Unknown order numbers return `404`.
+
+## Proposed Public APIs
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
 | GET | `/boxes/qr/:token` | Public | Look up an approved public box view |
 
 ## Proposed Administrator APIs
@@ -113,11 +120,9 @@ Exact box mutation permissions remain a contract decision.
 
 ## Open API Contract Decisions
 
-1. Public or authenticated booking estimate.
-2. Guest booking and customer association.
-3. Exact booking DTO and pricing formula.
-4. The stable public tracking response shape.
-5. The stable QR lookup response shape.
-6. Whether real-time updates use polling or WebSockets.
-7. Exact box update permissions.
-8. Final password-reset routes and delivery behavior.
+1. Guest booking and customer association.
+2. Exact booking pricing formula and rounding policy.
+3. The stable QR lookup response shape.
+4. Whether real-time updates use polling or WebSockets.
+5. Exact box update permissions.
+6. Final password-reset routes and delivery behavior.
