@@ -8,6 +8,7 @@ import {
   MoverDecision,
   Prisma,
   UserRole,
+  ExecutionStage,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AssignMoverDto } from './dto/assign-mover.dto';
@@ -313,6 +314,73 @@ export class OrdersService {
           'Order decision changed before your decision was recorded',
         );
       }
+
+      return transaction.order.findUniqueOrThrow({
+        where: { id: orderId },
+        select: moverOrderSelect,
+      });
+    });
+  }
+
+  /**
+   * Advances an accepted assigned order by one stage and records the transition atomically.
+   */
+  async updateMoverOrderStage(
+    orderId: string,
+    moverId: string,
+    nextStage: ExecutionStage,
+  ) {
+    return this.prisma.$transaction(async (transaction) => {
+      const order = await transaction.order.findFirst({
+        where: {
+          id: orderId,
+          moverId,
+          moverDecision: MoverDecision.ACCEPTED,
+        },
+        select: { id: true, executionStage: true },
+      });
+
+      if (!order) {
+        throw new NotFoundException('Accepted assigned order not found');
+      }
+
+      const allowedNextStages: Partial<
+        Record<ExecutionStage, ExecutionStage>
+      > = {
+        [ExecutionStage.NOT_STARTED]: ExecutionStage.PACKING,
+        [ExecutionStage.PACKING]: ExecutionStage.ON_THE_WAY,
+        [ExecutionStage.ON_THE_WAY]: ExecutionStage.DELIVERED,
+      };
+
+      if (allowedNextStages[order.executionStage] !== nextStage) {
+        throw new ConflictException(
+          'Order can only advance to the next execution stage',
+        );
+      }
+
+      const update = await transaction.order.updateMany({
+        where: {
+          id: orderId,
+          moverId,
+          moverDecision: MoverDecision.ACCEPTED,
+          executionStage: order.executionStage,
+        },
+        data: { executionStage: nextStage },
+      });
+
+      if (update.count === 0) {
+        throw new ConflictException(
+          'Order stage changed before your update was recorded',
+        );
+      }
+
+      await transaction.orderStageLog.create({
+        data: {
+          orderId,
+          stage: nextStage,
+          changedBy: moverId,
+        },
+      });
 
       return transaction.order.findUniqueOrThrow({
         where: { id: orderId },

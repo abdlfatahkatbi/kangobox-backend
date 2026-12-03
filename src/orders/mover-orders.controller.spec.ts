@@ -22,6 +22,7 @@ describe('MoverOrdersController (HTTP)', () => {
   const ordersService = {
     listMoverOrders: jest.fn(),
     decideMoverOrder: jest.fn(),
+    updateMoverOrderStage: jest.fn(),
   };
 
   const moverId = '9b03a836-8d75-4bbc-8ac7-8cb638e3c04b';
@@ -197,5 +198,40 @@ describe('MoverOrdersController (HTTP)', () => {
       .expect(400);
 
     expect(ordersService.decideMoverOrder).not.toHaveBeenCalled();
+  });
+
+  it('advances the authenticated mover order to its next stage', async () => {
+    ordersService.updateMoverOrderStage.mockResolvedValue({
+      id: orderId,
+      executionStage: 'PACKING',
+    });
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/mover/orders/${orderId}/stage`)
+      .set('Authorization', 'Bearer mover-token')
+      .send({ stage: 'PACKING' })
+      .expect(200);
+
+    expect(ordersService.updateMoverOrderStage).toHaveBeenCalledWith(
+      orderId,
+      moverId,
+      'PACKING',
+    );
+  });
+
+  it('rejects invalid stages and non-mover access', async () => {
+    await request(app.getHttpServer())
+      .patch(`/api/v1/mover/orders/${orderId}/stage`)
+      .set('Authorization', 'Bearer mover-token')
+      .send({ stage: 'NOT_STARTED' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/mover/orders/${orderId}/stage`)
+      .set('Authorization', 'Bearer admin-token')
+      .send({ stage: 'PACKING' })
+      .expect(403);
+
+    expect(ordersService.updateMoverOrderStage).not.toHaveBeenCalled();
   });
 });

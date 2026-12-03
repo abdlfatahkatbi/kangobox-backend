@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -20,6 +21,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { MoverDecisionDto } from './dto/mover-decision.dto';
 import { QueryMoverOrdersDto } from './dto/query-mover-orders.dto';
+import { UpdateMoverOrderStageDto } from './dto/update-mover-order-stage.dto';
 import { OrdersService } from './orders.service';
 
 interface AuthenticatedMover {
@@ -65,5 +67,24 @@ export class MoverOrdersController {
     @Body() dto: MoverDecisionDto,
   ) {
     return this.ordersService.decideMoverOrder(orderId, mover.id, dto);
+  }
+
+  /**
+   * Advances an accepted assigned order by exactly one execution stage.
+   */
+  @Patch(':id/stage')
+  @ApiOperation({
+    summary: 'Advance an accepted assigned order to its next execution stage',
+  })
+  updateOrderStage(
+    @CurrentUser() mover: AuthenticatedMover,
+    @Param('id', ParseUUIDPipe) orderId: string,
+    @Body() dto: UpdateMoverOrderStageDto,
+  ) {
+    return this.ordersService.updateMoverOrderStage(
+      orderId,
+      mover.id,
+      dto.stage,
+    );
   }
 }
