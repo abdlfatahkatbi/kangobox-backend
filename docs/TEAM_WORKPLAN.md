@@ -25,7 +25,7 @@
 - Atomic order/service/box creation
 - Price snapshot persistence
 - Box code and QR generation
-- Public QR lookup
+- Authenticated QR lookup with order-ownership checks
 - Box detail updates
 
 ### Required Integration
@@ -66,7 +66,7 @@ Workstream 2 must not create the same order records in a separate path.
 - `ADMIN` may manage users, services, and orders.
 - `MOVER` may only access orders assigned to that mover.
 - `CUSTOMER` may access only permitted customer-owned resources.
-- Public tracking and QR endpoints must use field allowlists.
+- Public tracking uses an explicit field allowlist; QR lookup requires authentication and order ownership.
 - Resource ownership checks must complement role checks.
 
 ### Mover Decision Rules
@@ -82,14 +82,15 @@ Workstream 2 must not create the same order records in a separate path.
 - Only accepted, assigned orders may update stages.
 - The stage sequence is `NOT_STARTED -> PACKING -> ON_THE_WAY -> DELIVERED`.
 - A stage update and stage log must use the same transaction.
-- Skipped and backwards transitions require explicit product approval.
+- Admins may correct an accepted order to a different stage only with a required, audited reason.
 
 ## Day 1 - Contracts and Foundations
 
 ### Both workstreams
 
 - Confirm field names and enums against the Prisma schema.
-- Confirm guest booking, pricing, and public tracking decisions.
+- Booking creation requires an authenticated CUSTOMER; REST polling is selected for public tracking.
+- Confirm remaining pricing and scheduling decisions.
 - Confirm endpoint payload and error conventions.
 - Name the booking transaction owner.
 - Identify the files that only one workstream may edit.
@@ -149,7 +150,7 @@ Workstream 2 must not create the same order records in a separate path.
 
 - Run focused unit tests.
 - Run E2E/integration tests.
-- Verify guest/authenticated, role, and mover-ownership cases.
+- Verify that unauthenticated booking creation is denied and role/ownership checks are enforced.
 - Verify public tracking and QR field allowlists.
 - Verify price snapshots and transaction rollback.
 - Review Swagger and API docs.

@@ -51,7 +51,6 @@ model User {
   stageLogs           OrderStageLog[]
 }
 
-
 // Tracks each active device login independently for multi-device sessions & instant revocation
 model UserSession {
   id               String    @id @default(uuid())
@@ -173,11 +172,13 @@ model OrderBox {
 }
 
 model OrderStageLog {
-  id        String         @id @default(uuid())
-  orderId   String
-  stage     ExecutionStage
-  changedBy String
-  changedAt DateTime       @default(now())
+  id            String          @id @default(uuid())
+  orderId       String
+  previousStage ExecutionStage?
+  stage         ExecutionStage
+  reason        String?         @db.VarChar(500)
+  changedBy     String
+  changedAt     DateTime        @default(now())
 
   order     Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   actor     User           @relation(fields: [changedBy], references: [id])

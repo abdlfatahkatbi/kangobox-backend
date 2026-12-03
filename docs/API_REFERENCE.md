@@ -26,7 +26,7 @@ Routes use the `/api/v1` prefix. This document distinguishes implemented endpoin
 | PATCH | `/auth/change-password` | Authenticated | Change password and revoke all sessions |
 | GET | `/auth/me` | Authenticated | Return safe profile fields |
 
-Password-reset endpoints are implemented, but reset links are currently logged for development. A production email provider is not configured.
+Password-reset endpoints are implemented. `POST /auth/forgot-password` sends a single-use, 15-minute reset link using SMTP configured through `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, and `SMTP_FROM` (with optional paired `SMTP_USER`/`SMTP_PASS`). The response remains generic to avoid account enumeration; failed deliveries are logged and their generated tokens are invalidated.
 
 ## Implemented User Management APIs
 
@@ -47,17 +47,24 @@ Mover responses exclude password hashes and session data. New mover passwords mu
 | GET | `/services` | Public | List enabled services |
 | POST | `/bookings/estimate` | Public | Calculate an estimate from server catalog prices |
 | POST | `/bookings` | CUSTOMER | Create an atomic booking with its boxes and price snapshots |
-| GET | `/orders/track/:orderNumber` | Public | Read only the order status and execution stage |
+| GET | `/orders/track/:orderNumber` | Public | Read the order status and execution stage for REST polling |
 
-Public tracking returns `{ orderNumber, status, stage }` only. The order number is a random, high-entropy identifier; personal contact details, addresses, box details, and internal IDs are not returned. Unknown order numbers return `404`.
+Public tracking returns `{ orderNumber, status, stage }` only. Clients should poll every 15 seconds while an order is non-terminal, then stop after a `REJECTED` decision or `DELIVERED` stage. The global limit is 100 requests per 60 seconds per IP. The order number is a random, high-entropy identifier; personal contact details, addresses, box details, and internal IDs are not returned. Unknown order numbers return `404`.
+Booking creation requires a bearer token for an active `CUSTOMER` account; only the estimate endpoint is public.
 
-## Proposed Public APIs
+## Implemented Box APIs
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| GET | `/boxes/qr/:token` | Public | Look up an approved public box view |
+| GET | `/boxes` | ADMIN, MOVER, CUSTOMER | List boxes visible to the authenticated user |
+| GET | `/boxes/:id` | ADMIN, MOVER, CUSTOMER | Read a permitted box without exposing its QR payload |
+| GET | `/boxes/:id/qr` | ADMIN, MOVER, CUSTOMER | Generate or retrieve a private, signed QR image URL |
+| GET | `/boxes/qr/:qrPayload` | ADMIN, MOVER, CUSTOMER | Read safe box details after checking order ownership |
+| PATCH | `/boxes/:id` | ADMIN, assigned MOVER | Update editable box details without changing identifiers or status |
 
-## Proposed Administrator APIs
+The QR payload is not authorization: the authenticated user must own or be assigned to the order. The QR lookup response contains only box code, editable display details, contents, and status. No unauthenticated QR endpoint is implemented.
+
+## Implemented Administrator APIs
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
@@ -77,10 +84,11 @@ The order-management routes below are implemented:
 | GET | `/admin/orders` | ADMIN | List orders with pagination and optional decision, execution-stage, and order-number filters |
 | GET | `/admin/orders/:id` | ADMIN | Read order details, safe customer/mover details, selected services, box summaries, relation counts, and stage history |
 | PATCH | `/admin/orders/:id/assign-mover` | ADMIN | Assign or reassign an active mover while `moverDecision` is `PENDING` |
+| PATCH | `/admin/orders/:id/stage` | ADMIN | Correct the stage of an accepted order; requires an audited reason |
 
 The list endpoint accepts `page` (default `1`), `limit` (default `20`, maximum `100`), `moverDecision`, `executionStage`, and `orderNumber`. Assignment rejects missing or inactive movers and conflicts if the order is no longer pending. Box QR payloads are not included in order responses.
 
-The order detail endpoint includes `stageLogs` ordered from oldest to newest. Each entry contains the stage, change timestamp, and the actor's full name and role; it does not include actor IDs or contact details. The order list does not include full stage history.
+The order detail endpoint includes `stageLogs` ordered from oldest to newest. Each entry contains the previous stage when known, the new stage, optional admin-override reason, change timestamp, and the actor's full name and role; it does not include actor IDs or contact details. The order list does not include full stage history.
 
 ## Implemented Mover APIs
 
@@ -94,20 +102,10 @@ The list endpoint supports `page` (default `1`), `limit` (default `20`, maximum 
 
 The decision request accepts `{"decision":"ACCEPTED"}` or `{"decision":"REJECTED","rejectionReason":"..."}`. A rejection reason is required and limited to 500 characters. Decisions are one-time: only the currently assigned mover can decide an order whose current decision is `PENDING`; duplicate or concurrent decisions return `409`.
 
-A stage update is only valid for an assigned accepted order and only when the current stage permits the requested next stage.
-The stage request body is `{"stage":"PACKING"}`, `{"stage":"ON_THE_WAY"}`, or `{"stage":"DELIVERED"}`. Transitions must follow `NOT_STARTED -> PACKING -> ON_THE_WAY -> DELIVERED`; skipped, repeated, and backwards transitions return `409`. Each successful transition updates the order and appends an `OrderStageLog` record in the same transaction. Only the assigned mover may advance an accepted order; administrative overrides are not implemented.
+A mover stage update is only valid for an assigned accepted order and only when the current stage permits the requested next stage.
+The stage request body is `{"stage":"PACKING"}`, `{"stage":"ON_THE_WAY"}`, or `{"stage":"DELIVERED"}`. Transitions must follow `NOT_STARTED -> PACKING -> ON_THE_WAY -> DELIVERED`; skipped, repeated, and backwards transitions return `409`. Each successful transition updates the order and appends an `OrderStageLog` record in the same transaction. Only the assigned mover may advance an accepted order through the normal sequence.
 
-## Proposed Box APIs
-
-Box routes must enforce both role and order ownership. Public responses must be separate from administrative or mover responses.
-
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| GET | `/boxes/:id` | ADMIN, assigned MOVER, permitted CUSTOMER | Read a permitted box record |
-| PATCH | `/boxes/:id` | ADMIN or permitted MOVER/CUSTOMER | Update permitted box details |
-| DELETE | `/boxes/:id` | ADMIN | Remove a box if lifecycle rules permit |
-
-Exact box mutation permissions remain a contract decision.
+Admins may correct an accepted order to any different execution stage using `PATCH /api/v1/admin/orders/:id/stage` with `{"stage":"PACKING","reason":"Correcting an incorrect stage"}`. The reason is required, trimmed, and limited to 500 characters. The correction, previous stage, new stage, reason, admin actor, and timestamp are written atomically to the stage history. Rejected orders and no-op corrections are rejected.
 
 ## Standard Errors
 
@@ -122,9 +120,7 @@ Exact box mutation permissions remain a contract decision.
 
 ## Open API Contract Decisions
 
-1. Guest booking and customer association.
-2. Exact booking pricing formula and rounding policy.
-3. The stable QR lookup response shape.
-4. Whether real-time updates use polling or WebSockets.
-5. Exact box update permissions.
-6. Final password-reset routes and delivery behavior.
+1. Exact booking pricing formula and rounding policy.
+2. Separate pickup date or a single schedule date.
+3. When box details are collected.
+4. Whether unauthenticated public QR lookup is needed and its response allowlist.

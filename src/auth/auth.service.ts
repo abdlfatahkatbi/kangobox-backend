@@ -13,6 +13,7 @@ import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { PasswordResetEmailService } from '../email/password-reset-email.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
@@ -42,6 +43,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly passwordResetEmailService: PasswordResetEmailService,
   ) {}
 
   /** Registers a new CUSTOMER account and creates an initial device session. */
@@ -321,7 +323,25 @@ export class AuthService {
       }),
     ]);
 
-    this.dispatchResetToken(user.email, rawToken);
+    const frontendUrl = (
+      this.configService.get<string>('FRONTEND_URL') ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+    try {
+      await this.passwordResetEmailService.sendPasswordResetEmail(
+        user.email,
+        resetLink,
+      );
+    } catch {
+      await this.prisma.passwordResetToken.updateMany({
+        where: { tokenHash, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      this.logger.error(
+        'Password reset email delivery failed; generated token invalidated.',
+      );
+    }
     return safeResponse;
   }
 
@@ -381,18 +401,6 @@ export class AuthService {
         createdAt: true,
       },
     });
-  }
-
-  /**
-   * Logs the reset URL/token in development.
-   * Replace this helper with Nodemailer/Resend when deploying to production.
-   */
-  private dispatchResetToken(email: string, rawToken: string) {
-    const frontendUrl =
-      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:5173';
-    const resetLink = `${frontendUrl}/reset-password?token=${rawToken}`;
-    this.logger.warn(`[DEV ONLY] Password reset for ${email} -> ${resetLink}`);
-    this.logger.warn(`[DEV ONLY] Raw reset token -> ${rawToken}`);
   }
 
   /** Computes a hex SHA-256 digest for safe token hashing and lookup. */

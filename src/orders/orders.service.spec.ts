@@ -101,7 +101,9 @@ describe('OrdersService', () => {
           stageLogs: {
             orderBy: { changedAt: 'asc' },
             select: {
+              previousStage: true,
               stage: true,
+              reason: true,
               changedAt: true,
               actor: {
                 select: {
@@ -416,10 +418,104 @@ describe('OrdersService', () => {
     expect(transaction.orderStageLog.create).toHaveBeenCalledWith({
       data: {
         orderId,
+        previousStage: ExecutionStage.NOT_STARTED,
         stage: ExecutionStage.PACKING,
         changedBy: moverId,
       },
     });
+  });
+
+  it('lets an admin correct an accepted order stage with an audited reason', async () => {
+    const adminId = 'c0d157a8-07cc-4fea-97d2-8b8887edbce7';
+    const correctedOrder = {
+      id: orderId,
+      executionStage: ExecutionStage.PACKING,
+    };
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      executionStage: ExecutionStage.DELIVERED,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 1 });
+    transaction.orderStageLog.create.mockResolvedValue({});
+    transaction.order.findUniqueOrThrow.mockResolvedValue(correctedOrder);
+
+    await expect(
+      service.overrideOrderStage(orderId, adminId, {
+        stage: ExecutionStage.PACKING,
+        reason: '  Correcting an incorrect stage  ',
+      }),
+    ).resolves.toEqual(correctedOrder);
+
+    expect(transaction.order.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: orderId,
+        moverDecision: MoverDecision.ACCEPTED,
+        executionStage: ExecutionStage.DELIVERED,
+      },
+      data: { executionStage: ExecutionStage.PACKING },
+    });
+    expect(transaction.orderStageLog.create).toHaveBeenCalledWith({
+      data: {
+        orderId,
+        previousStage: ExecutionStage.DELIVERED,
+        stage: ExecutionStage.PACKING,
+        reason: 'Correcting an incorrect stage',
+        changedBy: adminId,
+      },
+    });
+  });
+
+  it('requires an admin override reason and rejects unchanged stages', async () => {
+    await expect(
+      service.overrideOrderStage(orderId, moverId, {
+        stage: ExecutionStage.PACKING,
+        reason: '   ',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      executionStage: ExecutionStage.PACKING,
+    });
+    await expect(
+      service.overrideOrderStage(orderId, moverId, {
+        stage: ExecutionStage.PACKING,
+        reason: 'No change',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transaction.order.updateMany).not.toHaveBeenCalled();
+    expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects admin stage overrides for non-accepted orders', async () => {
+    transaction.order.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.overrideOrderStage(orderId, moverId, {
+        stage: ExecutionStage.PACKING,
+        reason: 'Order is not accepted',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(transaction.order.updateMany).not.toHaveBeenCalled();
+    expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
+  });
+
+  it('returns conflict when the stage changes during an admin override', async () => {
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      executionStage: ExecutionStage.DELIVERED,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.overrideOrderStage(orderId, moverId, {
+        stage: ExecutionStage.PACKING,
+        reason: 'Correcting a stage',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
+    expect(transaction.order.findUniqueOrThrow).not.toHaveBeenCalled();
   });
 
   it('rejects orders that are not assigned to the mover or not accepted', async () => {

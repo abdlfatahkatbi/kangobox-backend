@@ -27,7 +27,7 @@ This document separates verified implementation from planned or proposed work. T
 - Logout, logout-all, session listing, and individual session revocation are implemented.
 - Password change revokes all active sessions.
 - JWT validation checks the user session, account state, and revocation state.
-- Forgot/reset password endpoints and hashed, expiring reset-token handling are implemented; reset links are logged for development because no production email provider is configured.
+- Forgot/reset password endpoints and hashed, expiring reset-token handling are implemented. Reset links are sent via configurable SMTP; delivery failures invalidate the new token and do not reveal whether the account exists.
 
 ### API infrastructure
 
@@ -53,7 +53,7 @@ This document separates verified implementation from planned or proposed work. T
 - `PricingService` calculates estimates from box rental pricing and active service catalog prices.
 - Admin order listing supports pagination and decision, execution-stage, and order-number filters.
 - Admin order details include safe customer/mover details, selected services, box summaries, and relation counts.
-- Admin order details include chronological stage history with the stage and safe actor name/role fields.
+- Admin order details include chronological stage history with previous/new stage, override reason when present, and safe actor name/role fields.
 - Admins can assign or reassign active movers only while the order decision is `PENDING`.
 - Order management has focused service and HTTP tests.
 
@@ -67,20 +67,26 @@ This document separates verified implementation from planned or proposed work. T
 - Mover order routes have focused service and HTTP tests.
 - The assigned mover can advance an accepted order through the next execution stage only.
 - Stage updates and `OrderStageLog` records are committed atomically, with concurrent updates rejected.
+- Admins can correct an accepted order to a different stage with a required reason; previous stage, target stage, reason, actor, and timestamp are recorded atomically.
 
 ### Public order tracking
 
 - Customers can look up an order without authentication using its high-entropy order number.
 - The response exposes only the order number, mover decision status, and current execution stage.
 - Unknown order numbers return `404`; contact details, addresses, box data, and internal IDs are excluded.
+- REST polling is the approved update strategy; clients poll every 15 seconds while an order is non-terminal and stop after rejection or delivery.
+
+### Boxes integration and lifecycle verification
+
+- Authenticated users can list and read only boxes visible through their role and order ownership.
+- Admins and assigned movers can update editable box details; status and identifiers are protected.
+- Authenticated QR lookup returns safe box fields only; a QR payload alone does not grant access.
+- The full lifecycle E2E test covers real PostgreSQL migrations, booking, mover decisions and stages, admin stage correction, box QR scanning, and public tracking.
 
 ## Not Yet Implemented or Not Verified
 
-The following modules are not all present in the source tree and should be treated as planned until implemented:
-
-- QR lookup endpoint
-- Box detail updates
-- End-to-end integration tests for bookings and operations
+- SMTP delivery and password reset were verified end to end with the user's Gmail configuration; keep provider credentials only in the local `.env`.
+- Unauthenticated public QR lookup is not implemented; it requires an explicitly approved public response allowlist.
 
 ## Ownership Split
 
@@ -93,32 +99,28 @@ The following modules are not all present in the source tree and should be treat
 - Server-authoritative estimates
 - Shared booking transaction
 - Price snapshot persistence
-- QR token generation and public QR lookup
+- QR token generation and authenticated QR lookup
 
 ### Workstream 2 — Identity, Users, Orders, and Operations
 
-- Authentication is currently implemented
+- Authentication, SMTP password-reset delivery, and sessions
 - `UsersModule`
 - `OrdersModule`
 - `TrackingModule`
 - Mover decision logic
 - Execution-stage logic
-- Stage audit-log writes
+- Mover stage transitions and audited admin corrections
 - Administrative assignment and mover isolation
 
 ## Open Decisions
 
 These decisions remain required before the final implementation contract can be considered complete:
 
-1. Guest booking versus authenticated customer booking.
-2. Exact booking pricing formula and rounding policy.
-3. Separate pickup date or a single schedule date.
-4. When box details are collected.
-5. QR lookup field allowlist.
-6. WebSockets versus polling.
-7. Whether administrators may override execution-stage transitions.
-8. Password-reset delivery mechanism and endpoint behavior.
+1. Exact booking pricing formula and rounding policy.
+2. Separate pickup date or a single schedule date.
+3. When box details are collected.
+4. Whether unauthenticated public QR lookup is needed and its response allowlist.
 
 ## Recommended Next Slice
 
-Continue Workstream 2 with box updates and public order tracking. Integrate with Workstream 1's single booking transaction; do not add another order-creation path.
+Coordinate with Workstream 1 on the remaining pricing, scheduling, and box-detail decisions. Do not add a separate order-creation path.

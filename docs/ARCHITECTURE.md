@@ -98,7 +98,7 @@ Only `ACCEPTED` orders may enter execution stages:
 NOT_STARTED -> PACKING -> ON_THE_WAY -> DELIVERED
 ```
 
-Stage updates and `OrderStageLog` writes must be in the same transaction. Rejected and unassigned orders must not enter execution stages.
+Mover stage updates and `OrderStageLog` writes must be in the same transaction. Admins may correct an accepted order to a different stage only with a required reason; the previous stage, new stage, reason, actor, and timestamp are audited in that same transaction. Rejected orders must not enter execution stages.
 
 ## Public Information Boundary
 
@@ -118,10 +118,10 @@ Do not expose customer phone numbers, full addresses, password fields, internal 
 
 - Use database unique constraints for public order numbers and QR payloads.
 - Retry rare public-reference collisions.
-- Make stage updates conditional on the current accepted state and assigned mover.
+- Make mover stage updates conditional on the current accepted state and assigned mover; admin corrections must be conditional on the accepted state and current stage.
 - Persist catalog price snapshots before completion of booking creation.
 - Use Prisma transactions for order, services, boxes, stage updates, and audit logs.
 
 ## Real-time Updates
 
-WebSockets are not implemented yet. The team must approve WebSockets or polling before tracking is finalized. Until then, documentation and implementation should describe a REST/polling contract only rather than implying that real-time pushes exist.
+REST polling is the approved tracking update strategy; WebSockets are not used. Clients should poll `GET /api/v1/orders/track/:orderNumber` every 15 seconds while an order is non-terminal, then stop after the mover rejects the order or the execution stage reaches `DELIVERED`. The endpoint remains limited to its public response allowlist and is covered by the global limit of 100 requests per 60 seconds per IP.
