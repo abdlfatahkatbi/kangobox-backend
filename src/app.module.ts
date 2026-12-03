@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { BookingsModule } from './bookings/bookings.module';
+import { BoxesModule } from './boxes/boxes.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PricingModule } from './pricing/pricing.module.js';
@@ -24,6 +25,7 @@ import { UsersModule } from './users/users.module';
     PrismaModule,
     AuthModule,
     BookingsModule,
+    BoxesModule,
     OrdersModule,
     PricingModule,
     ServicesModule,

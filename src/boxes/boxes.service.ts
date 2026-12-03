@@ -1,0 +1,268 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, UserRole } from '@prisma/client';
+import QRCode from 'qrcode';
+import { PrismaService } from '../prisma/prisma.service';
+import { StorageService, UploadedImage } from '../storage/storage.service';
+import { QueryBoxesDto } from './dto/query-boxes.dto';
+import { UpdateBoxDto } from './dto/update-box.dto';
+import { AuthenticatedUser } from './boxes.types';
+
+const boxAccessSelect = {
+  id: true,
+  orderId: true,
+  boxCode: true,
+  qrPayload: true,
+  qrImageUrl: true,
+  qrImagePublicId: true,
+  boxName: true,
+  room: true,
+  isFragile: true,
+  contents: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+  order: { select: { customerId: true, moverId: true } },
+} satisfies Prisma.OrderBoxSelect;
+
+const publicBoxSelect = {
+  id: true,
+  orderId: true,
+  boxCode: true,
+  boxName: true,
+  room: true,
+  isFragile: true,
+  contents: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.OrderBoxSelect;
+
+@Injectable()
+export class BoxesService {
+  private readonly logger = new Logger(BoxesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storageService: StorageService,
+  ) {}
+
+  async findAll(user: AuthenticatedUser, query: QueryBoxesDto) {
+    const where: Prisma.OrderBoxWhereInput = {};
+    if (user.role === UserRole.MOVER) {
+      where.order = { moverId: user.id };
+    } else if (user.role === UserRole.CUSTOMER) {
+      where.order = { customerId: user.id };
+    }
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.orderBox.findMany({
+        where,
+        select: publicBoxSelect,
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.orderBox.count({ where }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page: query.page,
+        limit: query.limit,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  async findById(id: string, user: AuthenticatedUser) {
+    const box = await this.findAccessibleBox(id, user);
+    const {
+      qrPayload: _qrPayload,
+      qrImagePublicId: _qrImagePublicId,
+      qrImageUrl: _qrImageUrl,
+      order: _order,
+      ...safeBox
+    } = box;
+    return safeBox;
+  }
+
+  async update(id: string, dto: UpdateBoxDto, user: AuthenticatedUser) {
+    this.assertManagementRole(user);
+    await this.findAccessibleBox(id, user);
+
+    const data: Prisma.OrderBoxUpdateInput = {};
+    if (dto.boxName !== undefined) data.boxName = dto.boxName;
+    if (dto.room !== undefined) data.room = dto.room;
+    if (dto.isFragile !== undefined) data.isFragile = dto.isFragile;
+    if (dto.contents !== undefined) data.contents = dto.contents;
+
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException(
+        'At least one editable box field must be provided.',
+      );
+    }
+
+    return this.prisma.orderBox.update({
+      where: { id },
+      data,
+      select: publicBoxSelect,
+    });
+  }
+
+  async getQrCode(id: string, user: AuthenticatedUser) {
+    let box = await this.findAccessibleBox(id, user);
+    if (box.qrImageUrl && box.qrImagePublicId) {
+      return this.qrResponse(
+        box.id,
+        box.boxCode,
+        box.qrImagePublicId,
+        box.qrImageUrl,
+      );
+    }
+
+    const qrBuffer = await QRCode.toBuffer(box.qrPayload, {
+      type: 'png',
+      errorCorrectionLevel: 'M',
+    });
+    const uploaded = await this.storageService.uploadImage(
+      qrBuffer,
+      'kangobox/boxes/qr',
+    );
+
+    let updateResult: { count: number };
+    try {
+      updateResult = await this.prisma.orderBox.updateMany({
+        where: {
+          id,
+          qrImageUrl: null,
+          qrImagePublicId: null,
+        },
+        data: {
+          qrImageUrl: uploaded.imageUrl,
+          qrImagePublicId: uploaded.publicId,
+        },
+      });
+    } catch {
+      await this.cleanupUploadedImage(uploaded);
+      this.logger.error('Could not persist a generated QR image.');
+      throw new InternalServerErrorException(
+        'Could not save the QR code image.',
+      );
+    }
+
+    if (updateResult.count === 0) {
+      await this.cleanupUploadedImage(uploaded);
+      box = await this.findAccessibleBox(id, user);
+      if (!box.qrImageUrl || !box.qrImagePublicId) {
+        throw new ConflictException(
+          'The QR code image could not be generated. Please retry.',
+        );
+      }
+      return this.qrResponse(
+        box.id,
+        box.boxCode,
+        box.qrImagePublicId,
+        box.qrImageUrl,
+      );
+    }
+
+    return this.qrResponse(
+      box.id,
+      box.boxCode,
+      uploaded.publicId,
+      uploaded.imageUrl,
+    );
+  }
+
+  async findByQrPayload(qrPayload: string, user: AuthenticatedUser) {
+    const box = await this.prisma.orderBox.findUnique({
+      where: { qrPayload },
+      select: boxAccessSelect,
+    });
+    if (!box) throw new NotFoundException('Box not found.');
+    this.assertOrderAccess(box.order, user);
+
+    return {
+      boxCode: box.boxCode,
+      boxName: box.boxName,
+      room: box.room,
+      isFragile: box.isFragile,
+      contents: box.contents,
+      status: box.status,
+    };
+  }
+
+  private async findAccessibleBox(id: string, user: AuthenticatedUser) {
+    const box = await this.prisma.orderBox.findUnique({
+      where: { id },
+      select: boxAccessSelect,
+    });
+    if (!box) throw new NotFoundException('Box not found.');
+    this.assertOrderAccess(box.order, user);
+    return box;
+  }
+
+  private assertOrderAccess(
+    order: { customerId: string | null; moverId: string | null },
+    user: AuthenticatedUser,
+  ) {
+    if (user.role === UserRole.ADMIN) return;
+    if (user.role === UserRole.MOVER && order.moverId === user.id) return;
+    if (user.role === UserRole.CUSTOMER && order.customerId === user.id) return;
+    throw new ForbiddenException('You are not authorized to access this box.');
+  }
+
+  private assertManagementRole(user: AuthenticatedUser) {
+    if (user.role !== UserRole.ADMIN && user.role !== UserRole.MOVER) {
+      throw new ForbiddenException(
+        'Only ADMIN or an assigned MOVER can manage box information.',
+      );
+    }
+  }
+
+  private qrResponse(
+    boxId: string,
+    boxCode: string,
+    publicId: string,
+    imageUrl: string,
+  ) {
+    const format = this.getImageFormat(imageUrl);
+    const signed = this.storageService.createPrivateAccessUrl(publicId, format);
+    return {
+      boxId,
+      boxCode,
+      imageUrl: signed.url,
+      expiresAt: signed.expiresAt,
+    };
+  }
+
+  private getImageFormat(imageUrl: string) {
+    const format = new URL(imageUrl).pathname.match(/\.([a-z0-9]+)$/i)?.[1];
+    if (!format) {
+      throw new InternalServerErrorException(
+        'Private image metadata is unavailable.',
+      );
+    }
+    return format.toLowerCase();
+  }
+
+  private async cleanupUploadedImage(image: UploadedImage) {
+    try {
+      await this.storageService.deleteImage(image.publicId);
+    } catch {
+      this.logger.error(
+        'A private image asset could not be cleaned up after a database failure.',
+      );
+    }
+  }
+}
