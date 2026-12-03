@@ -73,26 +73,20 @@ The order-management routes below are implemented:
 
 The list endpoint accepts `page` (default `1`), `limit` (default `20`, maximum `100`), `moverDecision`, `executionStage`, and `orderNumber`. Assignment rejects missing or inactive movers and conflicts if the order is no longer pending. Box QR payloads are not included in order responses.
 
-## Proposed Mover APIs
-
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| GET | `/mover/orders` | MOVER | List only assigned orders |
-| POST | `/mover/orders/:id/decision` | Assigned MOVER | Accept or reject an assignment |
-| PATCH | `/mover/orders/:id/stage` | Assigned MOVER | Advance an accepted order stage |
-
-The mover order-list and decision routes below are implemented:
+## Implemented Mover APIs
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | GET | `/mover/orders` | MOVER | List all orders assigned to the authenticated mover, including historical orders |
 | POST | `/mover/orders/:id/decision` | Assigned MOVER | Accept or reject a pending assigned order |
+| PATCH | `/mover/orders/:id/stage` | Assigned MOVER | Advance an accepted assigned order by one stage |
 
 The list endpoint supports `page` (default `1`), `limit` (default `20`, maximum `100`), `moverDecision`, and `executionStage` filters. The mover identity is taken from the access token; clients cannot provide another mover ID. Responses contain operational order, service, and box fields but exclude QR payloads and unrelated user/session data.
 
 The decision request accepts `{"decision":"ACCEPTED"}` or `{"decision":"REJECTED","rejectionReason":"..."}`. A rejection reason is required and limited to 500 characters. Decisions are one-time: only the currently assigned mover can decide an order whose current decision is `PENDING`; duplicate or concurrent decisions return `409`.
 
 A stage update is only valid for an assigned accepted order and only when the current stage permits the requested next stage.
+The stage request body is `{"stage":"PACKING"}`, `{"stage":"ON_THE_WAY"}`, or `{"stage":"DELIVERED"}`. Transitions must follow `NOT_STARTED -> PACKING -> ON_THE_WAY -> DELIVERED`; skipped, repeated, and backwards transitions return `409`. Each successful transition updates the order and appends an `OrderStageLog` record in the same transaction. Only the assigned mover may advance an accepted order; administrative overrides are not implemented.
 
 ## Proposed Box APIs
 

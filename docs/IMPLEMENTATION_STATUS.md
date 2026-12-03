@@ -1,6 +1,6 @@
 # Kan Go Box Backend — Implementation Status
 
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-03
 
 This document separates verified implementation from planned or proposed work. Treat the Prisma schema and source code as authoritative where documentation differs.
 
@@ -64,6 +64,8 @@ This document separates verified implementation from planned or proposed work. T
 - A non-empty rejection reason is required and limited to 500 characters.
 - Conditional updates prevent unauthorized, duplicate, or racing decisions.
 - Mover order routes have focused service and HTTP tests.
+- The assigned mover can advance an accepted order through the next execution stage only.
+- Stage updates and `OrderStageLog` records are committed atomically, with concurrent updates rejected.
 
 ## Not Yet Implemented or Not Verified
 
@@ -74,7 +76,6 @@ The following modules are not all present in the source tree and should be treat
 - Automatic `OrderBox` creation
 - QR generation and QR lookup
 - Box detail updates
-- Execution-stage transitions and stage logs
 - Public order tracking
 - End-to-end integration tests for bookings and operations
 
@@ -118,4 +119,4 @@ These decisions remain required before the final implementation contract can be 
 
 ## Recommended Next Slice
 
-Continue Workstream 2 with mover order listing and accept/reject decisions, then execution-stage transitions and tracking. Integrate with Workstream 1's single booking transaction when it is implemented; do not add another order-creation path.
+Continue Workstream 2 with box updates and public order tracking. Integrate with Workstream 1's single booking transaction; do not add another order-creation path.

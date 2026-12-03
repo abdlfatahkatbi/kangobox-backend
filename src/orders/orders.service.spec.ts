@@ -25,6 +25,9 @@ describe('OrdersService', () => {
       updateMany: jest.fn(),
       findUniqueOrThrow: jest.fn(),
     },
+    orderStageLog: {
+      create: jest.fn(),
+    },
   };
 
   const prisma = {
@@ -350,6 +353,105 @@ describe('OrdersService', () => {
         decision: MoverDecision.ACCEPTED,
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(transaction.order.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it('advances an accepted order to the next stage and records the mover', async () => {
+    const updatedOrder = {
+      id: orderId,
+      executionStage: ExecutionStage.PACKING,
+    };
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      executionStage: ExecutionStage.NOT_STARTED,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 1 });
+    transaction.order.findUniqueOrThrow.mockResolvedValue(updatedOrder);
+
+    await expect(
+      service.updateMoverOrderStage(
+        orderId,
+        moverId,
+        ExecutionStage.PACKING,
+      ),
+    ).resolves.toEqual(updatedOrder);
+
+    expect(transaction.order.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: orderId,
+        moverId,
+        moverDecision: MoverDecision.ACCEPTED,
+      },
+      select: { id: true, executionStage: true },
+    });
+    expect(transaction.order.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: orderId,
+        moverId,
+        moverDecision: MoverDecision.ACCEPTED,
+        executionStage: ExecutionStage.NOT_STARTED,
+      },
+      data: { executionStage: ExecutionStage.PACKING },
+    });
+    expect(transaction.orderStageLog.create).toHaveBeenCalledWith({
+      data: {
+        orderId,
+        stage: ExecutionStage.PACKING,
+        changedBy: moverId,
+      },
+    });
+  });
+
+  it('rejects orders that are not assigned to the mover or not accepted', async () => {
+    transaction.order.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.updateMoverOrderStage(
+        orderId,
+        moverId,
+        ExecutionStage.PACKING,
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(transaction.order.updateMany).not.toHaveBeenCalled();
+    expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [ExecutionStage.NOT_STARTED, ExecutionStage.ON_THE_WAY],
+    [ExecutionStage.PACKING, ExecutionStage.DELIVERED],
+    [ExecutionStage.ON_THE_WAY, ExecutionStage.PACKING],
+    [ExecutionStage.DELIVERED, ExecutionStage.DELIVERED],
+  ])(
+    'rejects skipped, backwards, or repeated stage transitions',
+    async (currentStage, nextStage) => {
+      transaction.order.findFirst.mockResolvedValue({
+        id: orderId,
+        executionStage: currentStage,
+      });
+
+      await expect(
+        service.updateMoverOrderStage(orderId, moverId, nextStage),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(transaction.order.updateMany).not.toHaveBeenCalled();
+      expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns conflict if another request advances the stage first', async () => {
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      executionStage: ExecutionStage.NOT_STARTED,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.updateMoverOrderStage(
+        orderId,
+        moverId,
+        ExecutionStage.PACKING,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
     expect(transaction.order.findUniqueOrThrow).not.toHaveBeenCalled();
   });
 });
