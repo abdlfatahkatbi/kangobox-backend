@@ -133,6 +133,73 @@ describe('BoxesService', () => {
     );
   });
 
+  it('filters the listing by status without dropping the caller scope', async () => {
+    await service.findAll(customer, {
+      page: 1,
+      limit: 20,
+      status: BoxStatus.DELIVERED,
+    });
+
+    expect(prisma.orderBox.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { order: { customerId }, status: BoxStatus.DELIVERED },
+      }),
+    );
+    expect(prisma.orderBox.count).toHaveBeenCalledWith({
+      where: { order: { customerId }, status: BoxStatus.DELIVERED },
+    });
+  });
+
+  it('exposes order context in the listing select', async () => {
+    await service.findAll(admin, { page: 1, limit: 20 });
+
+    expect(prisma.orderBox.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          order: {
+            select: {
+              orderNumber: true,
+              scheduledAt: true,
+              pickupScheduledAt: true,
+              executionStage: true,
+            },
+          },
+        }),
+      }),
+    );
+  });
+
+  it('counts boxes by status inside the mover scope', async () => {
+    prisma.orderBox.count
+      .mockResolvedValueOnce(12)
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(3);
+
+    await expect(service.getStats(mover)).resolves.toEqual({
+      total: 12,
+      pending: 3,
+      packed: 4,
+      inTransit: 2,
+      delivered: 3,
+    });
+
+    expect(prisma.orderBox.count).toHaveBeenCalledTimes(5);
+    expect(prisma.orderBox.count).toHaveBeenCalledWith({
+      where: { order: { moverId }, status: BoxStatus.PACKED },
+    });
+    expect(prisma.orderBox.count).toHaveBeenCalledWith({
+      where: { order: { moverId }, status: BoxStatus.DELIVERED },
+    });
+  });
+
+  it('counts every box for an admin', async () => {
+    await service.getStats(admin);
+
+    expect(prisma.orderBox.count).toHaveBeenCalledWith({ where: {} });
+  });
+
   it('lets the owning customer update box details after booking', async () => {
     await service.update(
       boxId,

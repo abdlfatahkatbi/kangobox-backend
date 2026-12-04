@@ -2,6 +2,9 @@ import { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
+import request from 'supertest';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
 import { BoxesController } from './boxes.controller';
 import { BoxesService } from './boxes.service';
 import { QueryBoxesDto } from './dto/query-boxes.dto';
@@ -10,6 +13,7 @@ import { UpdateBoxDto } from './dto/update-box.dto';
 describe('BoxesController', () => {
   const boxesService = {
     findAll: jest.fn(),
+    getStats: jest.fn(),
     findById: jest.fn(),
     update: jest.fn(),
     getQrCode: jest.fn(),
@@ -60,6 +64,44 @@ describe('BoxesController', () => {
 
     expect(document.paths['/boxes/{id}/qr']?.get).toBeDefined();
     expect(document.paths['/boxes/qr/{qrPayload}']?.get).toBeDefined();
+    expect(document.paths['/boxes/stats']?.get).toBeDefined();
+
+    await app.close();
+  });
+
+  it('passes the authenticated identity to the status counters', async () => {
+    await controller.getStats(user);
+
+    expect(boxesService.getStats).toHaveBeenCalledWith(user);
+  });
+
+  it('registers GET /boxes/stats before GET /boxes/:id', async () => {
+    const module = await Test.createTestingModule({
+      controllers: [BoxesController],
+      providers: [{ provide: BoxesService, useValue: boxesService }],
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
+
+    const app: INestApplication = module.createNestApplication();
+    await app.init();
+
+    boxesService.getStats.mockResolvedValue({
+      total: 1,
+      pending: 1,
+      packed: 0,
+      inTransit: 0,
+      delivered: 0,
+    });
+
+    // 'stats' would fail ParseUUIDPipe if GET /boxes/:id swallowed it first.
+    await request(app.getHttpServer()).get('/boxes/stats').expect(200);
+
+    expect(boxesService.getStats).toHaveBeenCalled();
+    expect(boxesService.findById).not.toHaveBeenCalled();
 
     await app.close();
   });
