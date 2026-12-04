@@ -3,9 +3,11 @@ import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 const BCRYPT_ROUNDS = 12;
+const BOX_RENTAL_PRICE = 50;
 
 /**
- * Seeds initial ADMIN, MOVER, CUSTOMER accounts and default Services.
+ * Seeds initial ADMIN, MOVER, CUSTOMER accounts, default Services,
+ * and the PricingConfig row required by POST /bookings/estimate.
  * Safe to re-run multiple times (uses upsert).
  */
 async function main() {
@@ -89,8 +91,15 @@ async function main() {
     });
   }
 
+  // Single-row pricing table; without it POST /bookings/estimate returns 503.
+  await prisma.pricingConfig.upsert({
+    where: { id: 'default' },
+    update: { boxRentalPrice: BOX_RENTAL_PRICE },
+    create: { id: 'default', boxRentalPrice: BOX_RENTAL_PRICE },
+  });
+
   console.log(
-    'Seed completed: ADMIN, MOVER, CUSTOMER, and 4 Services are ready.',
+    'Seed completed: ADMIN, MOVER, CUSTOMER, 4 Services, and PricingConfig are ready.',
   );
 }
 
