@@ -1,10 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { BoxStatus, UserRole } from '@prisma/client';
+import { BoxStatus, Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { BoxesService } from './boxes.service';
@@ -42,7 +43,11 @@ describe('BoxesService', () => {
 
   const prisma = {
     $transaction: jest.fn(),
+    order: {
+      findUnique: jest.fn(),
+    },
     orderBox: {
+      create: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
       findUnique: jest.fn(),
@@ -70,6 +75,13 @@ describe('BoxesService', () => {
     prisma.orderBox.count.mockResolvedValue(1);
     prisma.orderBox.update.mockResolvedValue(box);
     prisma.orderBox.updateMany.mockResolvedValue({ count: 1 });
+    prisma.orderBox.create.mockResolvedValue(box);
+    prisma.order.findUnique.mockResolvedValue({
+      id: 'order-id',
+      orderNumber: 'KGB-123',
+      customerId,
+      moverId,
+    });
     storage.uploadImage.mockResolvedValue(uploaded);
     storage.deleteImage.mockResolvedValue(undefined);
     storage.createPrivateAccessUrl.mockReturnValue({
@@ -198,6 +210,91 @@ describe('BoxesService', () => {
     await service.getStats(admin);
 
     expect(prisma.orderBox.count).toHaveBeenCalledWith({ where: {} });
+  });
+
+  it('adds a box with the next code in the order sequence', async () => {
+    prisma.orderBox.count.mockResolvedValue(2);
+
+    await service.create(
+      { orderId: 'order-id', boxName: 'Garage Box' },
+      admin,
+    );
+
+    expect(prisma.order.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'order-id' } }),
+    );
+    expect(prisma.orderBox.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          orderId: 'order-id',
+          boxCode: 'KGB-123-BOX-3',
+          status: BoxStatus.PENDING,
+          boxName: 'Garage Box',
+        }),
+      }),
+    );
+  });
+
+  it('generates a fresh 64 hex QR payload for the new box', async () => {
+    await service.create({ orderId: 'order-id' }, admin);
+
+    const { data } = prisma.orderBox.create.mock.calls[0][0] as {
+      data: { qrPayload: string };
+    };
+    expect(data.qrPayload).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('defaults isFragile and contents when the client omits them', async () => {
+    await service.create({ orderId: 'order-id' }, admin);
+
+    const { data } = prisma.orderBox.create.mock.calls[0][0] as {
+      data: { isFragile: boolean; contents: string[] };
+    };
+    expect(data.isFragile).toBe(false);
+    expect(data.contents).toEqual([]);
+  });
+
+  it('returns not found when the order does not exist', async () => {
+    prisma.order.findUnique.mockResolvedValueOnce(null);
+
+    await expect(
+      service.create({ orderId: 'missing-order' }, admin),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.orderBox.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a mover adding a box to an order they are not assigned to', async () => {
+    prisma.order.findUnique.mockResolvedValueOnce({
+      id: 'order-id',
+      orderNumber: 'KGB-123',
+      customerId,
+      moverId: 'someone-else',
+    });
+
+    await expect(service.create({ orderId: 'order-id' }, mover)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(prisma.orderBox.create).not.toHaveBeenCalled();
+  });
+
+  it('lets the assigned mover and the owning customer add a box', async () => {
+    await service.create({ orderId: 'order-id' }, mover);
+    await service.create({ orderId: 'order-id' }, customer);
+
+    expect(prisma.orderBox.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('maps a duplicate box code to a conflict', async () => {
+    prisma.orderBox.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+
+    await expect(
+      service.create({ orderId: 'order-id' }, admin),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('lets the owning customer update box details after booking', async () => {

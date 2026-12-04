@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -25,6 +26,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import type { AuthenticatedUser } from './boxes.types';
+import { CreateBoxDto } from './dto/create-box.dto';
 import { QueryBoxesDto } from './dto/query-boxes.dto';
 import { UpdateBoxDto } from './dto/update-box.dto';
 import { BoxesService } from './boxes.service';
@@ -62,6 +64,37 @@ export class BoxesController {
   @ApiOkResponse({ description: 'Box counts grouped by status.' })
   getStats(@CurrentUser() user: AuthenticatedUser) {
     return this.boxesService.getStats(user);
+  }
+
+  @Post()
+  @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
+  @ApiOperation({
+    summary: 'Add one box to an accessible order',
+    description:
+      'ADMIN can add to any order, MOVER only to an assigned order, and CUSTOMER only to their own order. The server generates boxCode as <orderNumber>-BOX-<n> and a fresh QR payload. order.boxesCount and the price snapshot are intentionally left unchanged, so a manual box never alters the quoted total.',
+  })
+  @ApiBody({
+    type: CreateBoxDto,
+    schema: {
+      example: {
+        orderId: 'c0a80123-4567-489a-8abc-123456789012',
+        boxName: 'Kitchen Box',
+        room: 'Kitchen',
+        isFragile: true,
+        contents: ['Plates', 'Glasses'],
+      },
+    },
+  })
+  @ApiOkResponse({ description: 'The newly created box.' })
+  @ApiResponse({ status: 401, description: 'Authentication is required.' })
+  @ApiForbiddenResponse({ description: 'The order is outside your access.' })
+  @ApiNotFoundResponse({ description: 'Order not found.' })
+  @ApiResponse({
+    status: 409,
+    description: 'The generated box code conflicted; retry the request.',
+  })
+  create(@Body() dto: CreateBoxDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.boxesService.create(dto, user);
   }
 
   @Get('qr/:qrPayload')
