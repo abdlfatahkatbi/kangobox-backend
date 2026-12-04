@@ -1,9 +1,13 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
@@ -21,6 +25,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { EstimateBookingDto } from './dto/estimate-booking.dto';
+import { QueryBookingsDto } from './dto/query-bookings.dto';
 import { BookingsService } from './bookings.service';
 
 interface AuthenticatedUser {
@@ -97,5 +102,39 @@ export class BookingsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.bookingsService.create(dto, user.id);
+  }
+
+  @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CUSTOMER)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'List the authenticated customer orders',
+    description:
+      'Returns only the bookings owned by the token subject. Guest and role-scoped accounts are rejected.',
+  })
+  @ApiOkResponse({ description: 'Paginated customer bookings.' })
+  listMine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: QueryBookingsDto,
+  ) {
+    return this.bookingsService.listMine(user.id, query);
+  }
+
+  @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CUSTOMER)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Read one booking owned by the customer',
+    description:
+      'Returns 404 when the booking does not exist or belongs to another customer.',
+  })
+  @ApiOkResponse({ description: 'Booking details.' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.bookingsService.findOneMine(id, user.id);
   }
 }

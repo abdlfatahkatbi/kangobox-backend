@@ -9,10 +9,13 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
+import { QueryBookingsDto } from './dto/query-bookings.dto';
 
 describe('BookingsController', () => {
   const bookingsService = {
     create: jest.fn(),
+    listMine: jest.fn(),
+    findOneMine: jest.fn(),
   };
   let controller: BookingsController;
 
@@ -27,6 +30,14 @@ describe('BookingsController', () => {
   const createHandler = Object.getOwnPropertyDescriptor(
     BookingsController.prototype,
     'create',
+  )?.value;
+  const listHandler = Object.getOwnPropertyDescriptor(
+    BookingsController.prototype,
+    'listMine',
+  )?.value;
+  const findOneHandler = Object.getOwnPropertyDescriptor(
+    BookingsController.prototype,
+    'findOne',
   )?.value;
 
   beforeEach(async () => {
@@ -76,5 +87,43 @@ describe('BookingsController', () => {
     } as ExecutionContext;
 
     expect(rolesGuard.canActivate(context)).toBe(allowed);
+  });
+
+  it.each([
+    ['listMine', listHandler],
+    ['findOne', findOneHandler],
+  ])(
+    'requires JWT authentication and the CUSTOMER role on %s',
+    (_name, handler) => {
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual([
+        JwtAuthGuard,
+        RolesGuard,
+      ]);
+      expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual([
+        UserRole.CUSTOMER,
+      ]);
+    },
+  );
+
+  it('scopes the booking list to the authenticated customer identity', async () => {
+    const query = new QueryBookingsDto();
+
+    await controller.listMine({ id: 'customer-a' }, query);
+
+    expect(bookingsService.listMine).toHaveBeenCalledWith(
+      'customer-a',
+      query,
+    );
+  });
+
+  it('scopes the booking detail to the authenticated customer identity', async () => {
+    await controller.findOne('00000000-0000-4000-8000-000000000000', {
+      id: 'customer-a',
+    });
+
+    expect(bookingsService.findOneMine).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000000',
+      'customer-a',
+    );
   });
 });

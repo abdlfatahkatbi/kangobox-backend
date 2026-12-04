@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { EstimateBookingDto } from './dto/estimate-booking.dto';
+import { QueryBookingsDto } from './dto/query-bookings.dto';
 
 const bookingSelect = {
   orderNumber: true,
@@ -29,6 +30,20 @@ const bookingSelect = {
   boxRentalPrice: true,
   servicesTotal: true,
   estimatedTotal: true,
+} satisfies Prisma.OrderSelect;
+
+const bookingListSelect = {
+  id: true,
+  orderNumber: true,
+  executionStage: true,
+  moverDecision: true,
+  pickupScheduledAt: true,
+  scheduledAt: true,
+  boxesCount: true,
+  estimatedTotal: true,
+  pickupAddress: true,
+  dropoffAddress: true,
+  createdAt: true,
 } satisfies Prisma.OrderSelect;
 
 @Injectable()
@@ -180,6 +195,42 @@ export class BookingsService {
 
       throw error;
     }
+  }
+
+  async listMine(userId: string, query: QueryBookingsDto) {
+    const where: Prisma.OrderWhereInput = { customerId: userId };
+    if (query.stage) where.executionStage = query.stage;
+    if (query.decision) where.moverDecision = query.decision;
+
+    const [total, items] = await this.prisma.$transaction([
+      this.prisma.order.count({ where }),
+      this.prisma.order.findMany({
+        where,
+        select: bookingListSelect,
+        orderBy: { createdAt: 'desc' },
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page: query.page,
+        limit: query.limit,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  async findOneMine(id: string, userId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id, customerId: userId },
+      select: bookingSelect,
+    });
+    if (!order) throw new NotFoundException('Booking not found.');
+    return order;
   }
 
   private throwIfPricingUnavailable(error: unknown): void {

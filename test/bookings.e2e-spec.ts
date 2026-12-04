@@ -59,7 +59,7 @@ describe('Bookings endpoints (e2e)', () => {
     userSession: { findUnique: jest.fn() },
   };
   const pricingServiceMock = {
-    calculateEstimate: jest.fn(),
+    calculateEstimate: jest.fn<PricingService['calculateEstimate']>(),
   };
 
   const serviceId = '550e8400-e29b-41d4-a716-446655440000';
