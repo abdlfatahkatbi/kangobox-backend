@@ -7,12 +7,14 @@ project context.
 
 1. [Project overview](PROJECT_OVERVIEW.md) — product scope, roles, and domain.
 2. [Architecture](ARCHITECTURE.md) — runtime, modules, and core data flows.
-3. [Engineering decisions](DECISIONS.md) — decisions and why they were made.
-4. [API reference](API_REFERENCE.md) — implemented routes and contracts.
-5. [Prisma schema guide](PRISMA_SCHEMA_GUIDE.md) — data model and invariants.
-6. [Implementation status](IMPLEMENTATION_STATUS.md) — implemented behavior
+3. [System architecture diagram](SYSTEM_ARCHITECTURE.md) — visual component
+   map and the main communication paths.
+4. [Engineering decisions](DECISIONS.md) — decisions and why they were made.
+5. [API reference](API_REFERENCE.md) — implemented routes and contracts.
+6. [Prisma schema guide](PRISMA_SCHEMA_GUIDE.md) — data model and invariants.
+7. [Implementation status](IMPLEMENTATION_STATUS.md) — implemented behavior
    and explicitly out-of-scope work.
-7. [Development guide](DEVELOPMENT_GUIDE.md) — local setup, commands, and
+8. [Development guide](DEVELOPMENT_GUIDE.md) — local setup, commands, and
    testing.
 
 ## Team reference

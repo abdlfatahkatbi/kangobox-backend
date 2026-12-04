@@ -5,17 +5,52 @@ with NestJS, TypeScript, PostgreSQL, and Prisma.
 
 ## Start here
 
+The system architecture diagram below shows how the client, API modules,
+database, and external services communicate. Open the
+[full-size architecture guide](docs/SYSTEM_ARCHITECTURE.md) for descriptions.
+
+```mermaid
+flowchart LR
+    Client["Frontend / API client<br/>(external)"]
+    API["NestJS REST API<br/>/api/v1"]
+    Pipeline["Global request pipeline<br/>Security · rate limit · validation"]
+    Auth["Authentication<br/>JWT · sessions · roles"]
+    Modules["Feature modules<br/>Bookings · pricing · services<br/>boxes · orders · users<br/>dashboards · tracking"]
+    Prisma["Prisma"]
+    DB[("PostgreSQL")]
+    Email["Email module"]
+    SMTP["SMTP"]
+    Storage["Storage module"]
+    Cloudinary["Cloudinary"]
+    Swagger["Swagger UI<br/>/api/docs"]
+
+    Client -->|"REST / JSON"| API
+    API --> Pipeline
+    Pipeline --> Auth
+    Pipeline --> Modules
+    Modules --> Prisma
+    Auth --> Prisma
+    Modules --> Email
+    Email --> SMTP
+    Modules --> Storage
+    Storage --> Cloudinary
+    Prisma --> DB
+    Client -. "API exploration" .-> Swagger
+```
+
 1. Read the [project overview](docs/PROJECT_OVERVIEW.md) for product scope and
    domain concepts.
 2. Read the [architecture guide](docs/ARCHITECTURE.md) for module boundaries
    and request/data flows.
-3. Review [engineering decisions](docs/DECISIONS.md) for the reasoning behind
+3. Review the [system architecture diagram](docs/SYSTEM_ARCHITECTURE.md) for
+   the component and integration overview.
+4. Review [engineering decisions](docs/DECISIONS.md) for the reasoning behind
    API, security, pricing, and lifecycle choices.
-4. Use the [API reference](docs/API_REFERENCE.md) or run Swagger locally for
+5. Use the [API reference](docs/API_REFERENCE.md) or run Swagger locally for
    endpoint contracts.
-5. Follow the [development guide](docs/DEVELOPMENT_GUIDE.md) to install,
+6. Follow the [development guide](docs/DEVELOPMENT_GUIDE.md) to install,
    configure, migrate, seed, and test the project.
-6. Check [implementation status](docs/IMPLEMENTATION_STATUS.md) for what is
+7. Check [implementation status](docs/IMPLEMENTATION_STATUS.md) for what is
    implemented and what remains out of scope.
 
 The [documentation index](docs/README.md) contains the complete guide list.
