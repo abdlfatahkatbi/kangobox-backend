@@ -7,11 +7,15 @@ describe('DashboardService', () => {
     order: { groupBy: jest.fn() },
     user: { groupBy: jest.fn() },
   };
+  const ordersService = { listMoverOrders: jest.fn() };
   let service: DashboardService;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new DashboardService(prisma as unknown as PrismaService);
+    service = new DashboardService(
+      prisma as unknown as PrismaService,
+      ordersService as never,
+    );
   });
 
   it('returns order lifecycle and active/inactive people counts', async () => {
@@ -79,5 +83,50 @@ describe('DashboardService', () => {
       customers: { total: 0, active: 0, inactive: 0 },
       movers: { total: 0, active: 0, inactive: 0 },
     });
+  });
+
+  it('returns only the current mover summary and their paginated assigned orders', async () => {
+    const moverId = 'mover-123';
+    const query = { page: 2, limit: 5 };
+    const orders = {
+      items: [{ id: 'order-1', moverId }],
+      pagination: { page: 2, limit: 5, total: 6, totalPages: 2 },
+    };
+    prisma.order.groupBy
+      .mockResolvedValueOnce([
+        { moverDecision: MoverDecision.PENDING, _count: { _all: 1 } },
+        { moverDecision: MoverDecision.ACCEPTED, _count: { _all: 4 } },
+      ])
+      .mockResolvedValueOnce([
+        { executionStage: ExecutionStage.NOT_STARTED, _count: { _all: 2 } },
+        { executionStage: ExecutionStage.PACKING, _count: { _all: 1 } },
+        { executionStage: ExecutionStage.DELIVERED, _count: { _all: 1 } },
+      ]);
+    ordersService.listMoverOrders.mockResolvedValue(orders);
+
+    await expect(service.getMoverOverview(moverId, query)).resolves.toEqual({
+      summary: {
+        assignedOrders: 5,
+        byDecision: { PENDING: 1, ACCEPTED: 4, REJECTED: 0 },
+        byExecutionStage: {
+          NOT_STARTED: 2,
+          PACKING: 1,
+          ON_THE_WAY: 0,
+          DELIVERED: 1,
+        },
+      },
+      orders,
+    });
+    expect(prisma.order.groupBy).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ where: { moverId } }),
+    );
+    expect(prisma.order.groupBy).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: { moverId, moverDecision: MoverDecision.ACCEPTED },
+      }),
+    );
+    expect(ordersService.listMoverOrders).toHaveBeenCalledWith(moverId, query);
   });
 });

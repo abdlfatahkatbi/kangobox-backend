@@ -1,4 +1,8 @@
-import { INestApplication, UnauthorizedException } from '@nestjs/common';
+import {
+  INestApplication,
+  UnauthorizedException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
@@ -10,16 +14,20 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { ResponseInterceptor } from '../common/interceptors/response.interceptor';
 import { DashboardController } from './dashboard.controller';
+import { MoverDashboardController } from './mover-dashboard.controller';
 import { DashboardService } from './dashboard.service';
 
 describe('DashboardController (HTTP)', () => {
   let app: INestApplication<App>;
 
-  const dashboardService = { getOverview: jest.fn() };
+  const dashboardService = {
+    getOverview: jest.fn(),
+    getMoverOverview: jest.fn(),
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [DashboardController],
+      controllers: [DashboardController, MoverDashboardController],
       providers: [
         { provide: DashboardService, useValue: dashboardService },
         RolesGuard,
@@ -42,11 +50,14 @@ describe('DashboardController (HTTP)', () => {
           }
 
           req.user = {
-            id: 'user-id',
+            id:
+              authorization === 'Bearer admin-token' ? 'admin-id' : 'mover-id',
             role:
               authorization === 'Bearer admin-token'
                 ? UserRole.ADMIN
-                : UserRole.MOVER,
+                : authorization === 'Bearer mover-token'
+                  ? UserRole.MOVER
+                  : UserRole.CUSTOMER,
           };
           return true;
         },
@@ -55,6 +66,13 @@ describe('DashboardController (HTTP)', () => {
 
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
     app.useGlobalInterceptors(new ResponseInterceptor());
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
@@ -92,5 +110,33 @@ describe('DashboardController (HTTP)', () => {
       .expect(403);
 
     expect(dashboardService.getOverview).not.toHaveBeenCalled();
+  });
+
+  it('returns the mover dashboard using the authenticated mover ID', async () => {
+    const dashboard = {
+      summary: { assignedOrders: 0 },
+      orders: { items: [], pagination: { page: 1, limit: 20, total: 0 } },
+    };
+    dashboardService.getMoverOverview.mockResolvedValue(dashboard);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/mover/dashboard?page=2&limit=5')
+      .set('Authorization', 'Bearer mover-token')
+      .expect(200);
+
+    expect(dashboardService.getMoverOverview).toHaveBeenCalledWith(
+      'mover-id',
+      expect.objectContaining({ page: 2, limit: 5 }),
+    );
+    expect(response.body.data).toEqual(dashboard);
+  });
+
+  it('denies access to non-mover users on the mover dashboard', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/mover/dashboard')
+      .set('Authorization', 'Bearer admin-token')
+      .expect(403);
+
+    expect(dashboardService.getMoverOverview).not.toHaveBeenCalled();
   });
 });

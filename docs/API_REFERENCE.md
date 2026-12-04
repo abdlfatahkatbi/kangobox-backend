@@ -106,13 +106,17 @@ The order detail endpoint includes `stageLogs` ordered from oldest to newest. Ea
 
 ## Implemented Mover APIs
 
+| Method | Endpoint           | Access | Description                                                                                     |
+| ------ | ------------------ | ------ | ----------------------------------------------------------------------------------------------- |
+| GET    | `/mover/dashboard` | MOVER  | Return the authenticated mover's assigned-order summary and a paginated list of assigned orders |
+
 | Method | Endpoint                     | Access         | Description                                                                      |
 | ------ | ---------------------------- | -------------- | -------------------------------------------------------------------------------- |
 | GET    | `/mover/orders`              | MOVER          | List all orders assigned to the authenticated mover, including historical orders |
 | POST   | `/mover/orders/:id/decision` | Assigned MOVER | Accept or reject a pending assigned order                                        |
 | PATCH  | `/mover/orders/:id/stage`    | Assigned MOVER | Advance an accepted assigned order by one stage                                  |
 
-The list endpoint supports `page` (default `1`), `limit` (default `20`, maximum `100`), `moverDecision`, and `executionStage` filters. The mover identity is taken from the access token; clients cannot provide another mover ID. Responses contain operational order, service, and box fields but exclude QR payloads and unrelated user/session data.
+The dashboard summary includes assigned-order totals by mover decision and accepted-order execution stage. Its `orders` list supports `page` (default `1`), `limit` (default `20`, maximum `100`), `moverDecision`, and `executionStage` filters. The mover identity is taken from the access token; clients cannot provide another mover ID. Responses contain operational order, service, and box fields but exclude QR payloads and unrelated user/session data.
 
 The decision request accepts `{"decision":"ACCEPTED"}` or `{"decision":"REJECTED","rejectionReason":"..."}`. A rejection reason is required and limited to 500 characters. Decisions are one-time: only the currently assigned mover can decide an order whose current decision is `PENDING`; duplicate or concurrent decisions return `409`.
 

@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { ExecutionStage, MoverDecision, UserRole } from '@prisma/client';
+import { OrdersService } from '../orders/orders.service';
+import { QueryMoverOrdersDto } from '../orders/dto/query-mover-orders.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ordersService: OrdersService,
+  ) {}
 
   async getOverview() {
     const [decisionGroups, stageGroups, userGroups] = await Promise.all([
@@ -72,6 +77,53 @@ export class DashboardService {
         byExecutionStage,
       },
       ...people,
+    };
+  }
+
+  async getMoverOverview(moverId: string, query: QueryMoverOrdersDto) {
+    const [decisionGroups, stageGroups, orders] = await Promise.all([
+      this.prisma.order.groupBy({
+        by: ['moverDecision'],
+        where: { moverId },
+        _count: { _all: true },
+      }),
+      this.prisma.order.groupBy({
+        by: ['executionStage'],
+        where: { moverId, moverDecision: MoverDecision.ACCEPTED },
+        _count: { _all: true },
+      }),
+      this.ordersService.listMoverOrders(moverId, query),
+    ]);
+
+    const byDecision: Record<MoverDecision, number> = {
+      [MoverDecision.PENDING]: 0,
+      [MoverDecision.ACCEPTED]: 0,
+      [MoverDecision.REJECTED]: 0,
+    };
+    for (const group of decisionGroups) {
+      byDecision[group.moverDecision] = group._count._all;
+    }
+
+    const byExecutionStage: Record<ExecutionStage, number> = {
+      [ExecutionStage.NOT_STARTED]: 0,
+      [ExecutionStage.PACKING]: 0,
+      [ExecutionStage.ON_THE_WAY]: 0,
+      [ExecutionStage.DELIVERED]: 0,
+    };
+    for (const group of stageGroups) {
+      byExecutionStage[group.executionStage] = group._count._all;
+    }
+
+    return {
+      summary: {
+        assignedOrders: Object.values(byDecision).reduce(
+          (sum, count) => sum + count,
+          0,
+        ),
+        byDecision,
+        byExecutionStage,
+      },
+      orders,
     };
   }
 }

@@ -65,6 +65,7 @@ This document separates verified implementation from planned or proposed work. T
 
 ### Mover order decisions
 
+- Mover dashboard returns summary counts for the authenticated mover's assigned orders and a paginated assigned-order list.
 - Movers can list all orders assigned to their authenticated account with pagination and lifecycle filters.
 - Mover order responses exclude QR payloads and unrelated user/session fields.
 - The assigned mover can accept or reject a pending order exactly once.

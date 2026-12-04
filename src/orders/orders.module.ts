@@ -8,5 +8,6 @@ import { OrdersService } from './orders.service';
   imports: [PrismaModule],
   controllers: [OrdersController, MoverOrdersController],
   providers: [OrdersService],
+  exports: [OrdersService],
 })
 export class OrdersModule {}
