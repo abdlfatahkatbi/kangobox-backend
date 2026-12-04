@@ -92,16 +92,15 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    if (!user.isActive) {
-      throw new ForbiddenException('This account has been deactivated');
-    }
-
     const isPasswordValid = await bcrypt.compare(
       dto.password,
       user.passwordHash,
     );
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+    if (!user.isActive) {
+      throw new ForbiddenException('This account has been deactivated');
     }
 
     const tokens = await this.createSessionAndTokens(
