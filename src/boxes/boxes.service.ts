@@ -8,9 +8,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { BoxStatus, Prisma, UserRole } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
 import QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService, UploadedImage } from '../storage/storage.service';
+import { CreateBoxDto } from './dto/create-box.dto';
 import { QueryBoxesDto } from './dto/query-boxes.dto';
 import { UpdateBoxDto } from './dto/update-box.dto';
 import { AuthenticatedUser } from './boxes.types';
@@ -124,6 +126,50 @@ export class BoxesService {
       where.order = { customerId: user.id };
     }
     return where;
+  }
+
+  /**
+   * Adds one box to an order the caller may access. The box code follows the
+   * booking convention (`<orderNumber>-BOX-<n>`); order.boxesCount and the
+   * price snapshot are deliberately not modified.
+   */
+  async create(dto: CreateBoxDto, user: AuthenticatedUser) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: dto.orderId },
+      select: { id: true, orderNumber: true, customerId: true, moverId: true },
+    });
+    if (!order) throw new NotFoundException('Order not found.');
+    this.assertOrderAccess(order, user);
+
+    const existingBoxes = await this.prisma.orderBox.count({
+      where: { orderId: order.id },
+    });
+
+    try {
+      return await this.prisma.orderBox.create({
+        data: {
+          orderId: order.id,
+          boxCode: `${order.orderNumber}-BOX-${existingBoxes + 1}`,
+          qrPayload: randomBytes(32).toString('hex'),
+          status: BoxStatus.PENDING,
+          boxName: dto.boxName,
+          room: dto.room,
+          isFragile: dto.isFragile ?? false,
+          contents: dto.contents ?? [],
+        },
+        select: listBoxSelect,
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'That box code is already in use. Please retry.',
+        );
+      }
+      throw error;
+    }
   }
 
   async findById(id: string, user: AuthenticatedUser) {

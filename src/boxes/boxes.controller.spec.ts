@@ -14,6 +14,7 @@ describe('BoxesController', () => {
   const boxesService = {
     findAll: jest.fn(),
     getStats: jest.fn(),
+    create: jest.fn(),
     findById: jest.fn(),
     update: jest.fn(),
     getQrCode: jest.fn(),
@@ -73,6 +74,32 @@ describe('BoxesController', () => {
     await controller.getStats(user);
 
     expect(boxesService.getStats).toHaveBeenCalledWith(user);
+  });
+
+  it('passes the create payload and authenticated identity to box creation', async () => {
+    const dto = { orderId: 'order-id', boxName: 'Garage Box' };
+
+    await controller.create(dto, user);
+
+    expect(boxesService.create).toHaveBeenCalledWith(dto, user);
+  });
+
+  it('documents POST /boxes', async () => {
+    const module = await Test.createTestingModule({
+      controllers: [BoxesController],
+      providers: [{ provide: BoxesService, useValue: boxesService }],
+    }).compile();
+    const app: INestApplication = module.createNestApplication();
+    await app.init();
+
+    const document = SwaggerModule.createDocument(
+      app,
+      new DocumentBuilder().addBearerAuth().build(),
+    );
+
+    expect(document.paths['/boxes']?.post).toBeDefined();
+
+    await app.close();
   });
 
   it('registers GET /boxes/stats before GET /boxes/:id', async () => {
