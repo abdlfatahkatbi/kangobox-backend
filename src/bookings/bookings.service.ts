@@ -62,15 +62,7 @@ export class BookingsService {
         ),
       };
     } catch (error) {
-      if (
-        error instanceof NotFoundException &&
-        error.message === 'Box rental pricing has not been configured.'
-      ) {
-        throw new ServiceUnavailableException(
-          'Pricing is currently unavailable',
-        );
-      }
-
+      this.throwIfPricingUnavailable(error);
       throw error;
     }
   }
@@ -173,6 +165,8 @@ export class BookingsService {
         executionStage: order.executionStage,
       };
     } catch (error) {
+      this.throwIfPricingUnavailable(error);
+
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002') {
           throw new ConflictException(
@@ -188,6 +182,15 @@ export class BookingsService {
       }
 
       throw error;
+    }
+  }
+
+  private throwIfPricingUnavailable(error: unknown): void {
+    if (
+      error instanceof NotFoundException &&
+      error.message === 'Box rental pricing has not been configured.'
+    ) {
+      throw new ServiceUnavailableException('Pricing is currently unavailable');
     }
   }
 }

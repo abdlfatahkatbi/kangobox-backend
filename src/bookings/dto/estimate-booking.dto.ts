@@ -11,9 +11,9 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MAX_BOXES, MAX_SERVICES } from './booking-limits';
 
-export const MAX_BOXES = 100;
-export const MAX_SERVICES = 20;
+export { MAX_BOXES, MAX_SERVICES } from './booking-limits';
 
 export class EstimateBookingServiceDto {
   @ApiProperty({ format: 'uuid' })
