@@ -1,6 +1,7 @@
+import { BoxStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class QueryBoxesDto {
   @ApiPropertyOptional({
@@ -24,4 +25,13 @@ export class QueryBoxesDto {
   @Min(1)
   @Max(100)
   limit = 20;
+
+  @ApiPropertyOptional({
+    enum: BoxStatus,
+    description: 'Return only boxes in this status.',
+    example: BoxStatus.PACKED,
+  })
+  @IsOptional()
+  @IsEnum(BoxStatus)
+  status?: BoxStatus;
 }

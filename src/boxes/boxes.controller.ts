@@ -52,6 +52,18 @@ export class BoxesController {
     return this.boxesService.findAll(user, query);
   }
 
+  @Get('stats')
+  @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
+  @ApiOperation({
+    summary: 'Count boxes by status for the account',
+    description:
+      'ADMIN counts every box, MOVER counts boxes on assigned orders, and CUSTOMER counts boxes on their own orders. Use this to render the status summary cards. Must be declared before GET /boxes/:id.',
+  })
+  @ApiOkResponse({ description: 'Box counts grouped by status.' })
+  getStats(@CurrentUser() user: AuthenticatedUser) {
+    return this.boxesService.getStats(user);
+  }
+
   @Get('qr/:qrPayload')
   @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
   @ApiOperation({

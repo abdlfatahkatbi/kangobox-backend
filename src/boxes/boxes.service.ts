@@ -7,7 +7,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, UserRole } from '@prisma/client';
+import { BoxStatus, Prisma, UserRole } from '@prisma/client';
 import QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService, UploadedImage } from '../storage/storage.service';
@@ -45,6 +45,19 @@ const publicBoxSelect = {
   updatedAt: true,
 } satisfies Prisma.OrderBoxSelect;
 
+// The list is the only place that exposes order context (dates + order number).
+const listBoxSelect = {
+  ...publicBoxSelect,
+  order: {
+    select: {
+      orderNumber: true,
+      scheduledAt: true,
+      pickupScheduledAt: true,
+      executionStage: true,
+    },
+  },
+} satisfies Prisma.OrderBoxSelect;
+
 @Injectable()
 export class BoxesService {
   private readonly logger = new Logger(BoxesService.name);
@@ -55,17 +68,13 @@ export class BoxesService {
   ) {}
 
   async findAll(user: AuthenticatedUser, query: QueryBoxesDto) {
-    const where: Prisma.OrderBoxWhereInput = {};
-    if (user.role === UserRole.MOVER) {
-      where.order = { moverId: user.id };
-    } else if (user.role === UserRole.CUSTOMER) {
-      where.order = { customerId: user.id };
-    }
+    const where = this.scopeToUser(user);
+    if (query.status) where.status = query.status;
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.orderBox.findMany({
         where,
-        select: publicBoxSelect,
+        select: listBoxSelect,
         skip: (query.page - 1) * query.limit,
         take: query.limit,
         orderBy: { createdAt: 'desc' },
@@ -82,6 +91,39 @@ export class BoxesService {
         totalPages: Math.ceil(total / query.limit),
       },
     };
+  }
+
+  async getStats(user: AuthenticatedUser) {
+    const where = this.scopeToUser(user);
+
+    const [total, pending, packed, inTransit, delivered] = await this.prisma
+      .$transaction([
+        this.prisma.orderBox.count({ where }),
+        this.prisma.orderBox.count({
+          where: { ...where, status: BoxStatus.PENDING },
+        }),
+        this.prisma.orderBox.count({
+          where: { ...where, status: BoxStatus.PACKED },
+        }),
+        this.prisma.orderBox.count({
+          where: { ...where, status: BoxStatus.IN_TRANSIT },
+        }),
+        this.prisma.orderBox.count({
+          where: { ...where, status: BoxStatus.DELIVERED },
+        }),
+      ]);
+
+    return { total, pending, packed, inTransit, delivered };
+  }
+
+  private scopeToUser(user: AuthenticatedUser): Prisma.OrderBoxWhereInput {
+    const where: Prisma.OrderBoxWhereInput = {};
+    if (user.role === UserRole.MOVER) {
+      where.order = { moverId: user.id };
+    } else if (user.role === UserRole.CUSTOMER) {
+      where.order = { customerId: user.id };
+    }
+    return where;
   }
 
   async findById(id: string, user: AuthenticatedUser) {
