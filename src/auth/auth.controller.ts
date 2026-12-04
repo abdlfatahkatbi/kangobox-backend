@@ -77,14 +77,31 @@ export class AuthController {
   @ApiOperation({
     summary: 'Sign in and start a session',
     description:
-      'Signs in an ADMIN, MOVER, or CUSTOMER account. Copy the accessToken from the response into Authorize. Use the refreshToken only with /auth/refresh. Seed accounts are for local development and must not be used in production.',
+      'Signs in an ADMIN, MOVER, or CUSTOMER account. The examples below match prisma/seed.ts and work only when the target database has been seeded and these accounts did not already exist with different passwords. Copy the accessToken from the response into Authorize. Use the refreshToken only with /auth/refresh. Seed accounts are for local development and must not be used in production.',
   })
   @ApiBody({
     type: LoginDto,
-    schema: {
-      example: {
-        email: 'customer@example.com',
-        password: 'YourPassword1!',
+    examples: {
+      admin: {
+        summary: 'Seed admin account (local development only)',
+        value: {
+          email: 'admin@kangobox.com',
+          password: 'Admin123!',
+        },
+      },
+      mover: {
+        summary: 'Seed mover account (local development only)',
+        value: {
+          email: 'mover@kangobox.com',
+          password: 'Mover123!',
+        },
+      },
+      customer: {
+        summary: 'Seed customer account (local development only)',
+        value: {
+          email: 'customer@kangobox.com',
+          password: 'Customer123!',
+        },
       },
     },
   })
@@ -176,7 +193,8 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Sign out all devices',
-    description: 'Revokes all active sessions for the account, including the current session.',
+    description:
+      'Revokes all active sessions for the account, including the current session.',
   })
   logoutAll(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.logoutAll(user.id);
@@ -248,7 +266,8 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get the current profile',
-    description: 'Returns the safe profile information for the authenticated account.',
+    description:
+      'Returns the safe profile information for the authenticated account.',
   })
   getMe(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.getMe(user.id);

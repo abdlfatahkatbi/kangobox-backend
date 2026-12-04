@@ -14,7 +14,13 @@ async function main() {
   const adminHash = await bcrypt.hash('Admin123!', BCRYPT_ROUNDS);
   await prisma.user.upsert({
     where: { email: 'admin@kangobox.com' },
-    update: {},
+    update: {
+      fullName: 'Kan Go Box Admin',
+      phone: '+963900000001',
+      passwordHash: adminHash,
+      role: UserRole.ADMIN,
+      isActive: true,
+    },
     create: {
       fullName: 'Kan Go Box Admin',
       email: 'admin@kangobox.com',
@@ -28,7 +34,13 @@ async function main() {
   const moverHash = await bcrypt.hash('Mover123!', BCRYPT_ROUNDS);
   await prisma.user.upsert({
     where: { email: 'mover@kangobox.com' },
-    update: {},
+    update: {
+      fullName: 'Khaled Al-Shami',
+      phone: '+963955112233',
+      passwordHash: moverHash,
+      role: UserRole.MOVER,
+      isActive: true,
+    },
     create: {
       fullName: 'Khaled Al-Shami',
       email: 'mover@kangobox.com',
@@ -42,7 +54,13 @@ async function main() {
   const customerHash = await bcrypt.hash('Customer123!', BCRYPT_ROUNDS);
   await prisma.user.upsert({
     where: { email: 'customer@kangobox.com' },
-    update: {},
+    update: {
+      fullName: 'Ahmad Al-Ali',
+      phone: '+963912345678',
+      passwordHash: customerHash,
+      role: UserRole.CUSTOMER,
+      isActive: true,
+    },
     create: {
       fullName: 'Ahmad Al-Ali',
       email: 'customer@kangobox.com',
