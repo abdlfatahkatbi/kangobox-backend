@@ -1,0 +1,15 @@
+flowchart TD
+  A["Request /api/v1/..."] --> T{"ThrottlerGuard<br/>within rate limit?"}
+  T -- No --> E429["429 Too Many Requests"]
+  T -- Yes --> P{"Protected route?"}
+  P -- "No (public)" --> V
+  P -- Yes --> J{"JwtAuthGuard + JwtStrategy<br/>valid Bearer token, session active<br/>and not expired, user isActive?"}
+  J -- No --> E401["401 Unauthorized"]
+  J -- "Yes: req.user (role read from DB)" --> R{"RolesGuard (where applied)<br/>user.role in @Roles?"}
+  R -- No --> E403["403 Forbidden"]
+  R -- Yes --> V{"ValidationPipe<br/>valid input?"}
+  V -- No --> E400["400 Bad Request"]
+  V -- Yes --> O{"Service layer<br/>ownership / scope check"}
+  O -- "Box of another user" --> F403["403 Forbidden"]
+  O -- "Order of another user" --> E404["404 Not Found"]
+  O -- Allowed --> OK["Success response"]

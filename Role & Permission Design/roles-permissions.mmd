@@ -1,0 +1,6 @@
+flowchart LR
+  G(["Guest"]) --> PUB["Register / Login / Refresh<br/>Forgot and reset password<br/>List services, estimate price<br/>Track order by order number"]
+  C(["CUSTOMER"]) --> CP["Create booking<br/>View OWN bookings<br/>Boxes of OWN orders:<br/>list, stats, create, view, update, QR"]
+  M(["MOVER"]) --> MP["Mover dashboard<br/>View ASSIGNED orders<br/>Accept / reject, advance stage<br/>Boxes of ASSIGNED orders:<br/>list, stats, create, view, update, QR"]
+  AD(["ADMIN"]) --> AP["Dashboard, pricing, services<br/>All orders: view, assign mover, override stage<br/>Create and list movers and admins<br/>Activate / deactivate movers and admins<br/>List customers<br/>ALL boxes: list, stats, create, view, update, QR"]
+  C & M & AD --> S["Common (any logged-in user):<br/>profile, sessions, logout,<br/>change password"]

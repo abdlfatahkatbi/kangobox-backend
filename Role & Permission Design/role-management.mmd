@@ -1,0 +1,7 @@
+flowchart TD
+  REG["POST /auth/register (public)"] -->|"role fixed to CUSTOMER"| U[("User.role<br/>enum: ADMIN, MOVER, CUSTOMER<br/>one role per user")]
+  CM["POST /admin/movers (ADMIN only)"] -->|MOVER| U
+  CA["POST /admin/admins (ADMIN only)"] -->|ADMIN| U
+  ST["PATCH /admin/movers/:id/status<br/>PATCH /admin/admins/:id/status<br/>(no self-deactivation)"] -->|isActive| U
+  U --> S[("UserSession<br/>revokedAt, expiresAt")]
+  S --> J["JwtStrategy re-reads role and isActive<br/>from DB on every protected request"]
