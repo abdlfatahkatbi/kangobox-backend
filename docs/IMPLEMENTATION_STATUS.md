@@ -1,6 +1,6 @@
 # Kan Go Box Backend — Implementation Status
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-05
 
 This document separates verified implementation from planned or proposed work. Treat the Prisma schema and source code as authoritative where documentation differs.
 
@@ -13,7 +13,7 @@ This document separates verified implementation from planned or proposed work. T
 - Authentication support entities exist: `UserSession` and `PasswordResetToken`.
 - The implemented enums are `UserRole`, `MoverDecision`, `ExecutionStage`, and `BoxStatus`.
 - `PricingConfig` stores the box rental price used by the pricing service.
-- The estimate formula is `boxRentalPrice * boxesCount + sum(service.price * quantity)`; rental duration is stored but not priced.
+- The estimate formula is `boxRentalPrice * boxesCount + sum(service.price * quantity)`; rental duration is not stored in the schema and is not priced.
 - Seed data creates one `ADMIN`, one `MOVER`, one `CUSTOMER`, four services, and the default box rental price. Re-running it resets the three local demo accounts; never run it against production or shared data.
 - Prisma migrations exist for the database history.
 

@@ -148,7 +148,7 @@ Admins may correct an accepted order to any different execution stage using `PAT
 
 ## Booking Contract Decisions
 
-1. Estimate formula: `boxRentalPrice * boxesCount + sum(service.price * quantity)`. Rental duration is stored but does not affect the price.
+1. Estimate formula: `boxRentalPrice * boxesCount + sum(service.price * quantity)`. Rental duration is not stored in the schema and does not affect the price.
 2. Booking creation requires an authenticated `CUSTOMER`; estimate remains public.
 3. `pickupScheduledAt` is the empty-box pickup time and `scheduledAt` is the move time.
 4. Box details are completed after booking by the owning customer.
