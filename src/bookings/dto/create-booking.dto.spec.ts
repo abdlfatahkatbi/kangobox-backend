@@ -5,6 +5,7 @@ import {
   CreateBookingDto,
   CreateBookingServiceDto,
 } from './create-booking.dto';
+import { MAX_BOXES, MAX_SERVICES } from './booking-limits';
 
 describe('CreateBookingDto', () => {
   const validationPipe = new ValidationPipe({
@@ -104,6 +105,45 @@ describe('CreateBookingDto', () => {
     const errors = await validate(dto);
 
     expect(errors.map((error) => error.property)).toContain('boxesCount');
+  });
+
+  it('accepts the shared maximum box and service counts', async () => {
+    const services = Array.from({ length: MAX_SERVICES }, (_, index) => ({
+      serviceId: `550e8400-e29b-41d4-a716-${index
+        .toString()
+        .padStart(12, '0')}`,
+      quantity: 1,
+    }));
+    const dto = plainToInstance(CreateBookingDto, {
+      ...validBooking,
+      boxesCount: MAX_BOXES,
+      services,
+    });
+
+    await expect(validate(dto)).resolves.toHaveLength(0);
+  });
+
+  it('rejects create bookings above the shared box or service limits', async () => {
+    const services = Array.from({ length: MAX_SERVICES + 1 }, (_, index) => ({
+      serviceId: `550e8400-e29b-41d4-a716-${index
+        .toString()
+        .padStart(12, '0')}`,
+      quantity: 1,
+    }));
+    const dto = plainToInstance(CreateBookingDto, {
+      ...validBooking,
+      boxesCount: MAX_BOXES + 1,
+      services,
+    });
+
+    const errors = await validate(dto);
+
+    expect(errors.map((error) => error.property)).toEqual(
+      expect.arrayContaining(['boxesCount', 'services']),
+    );
+    expect(
+      errors.find((error) => error.property === 'services')?.constraints,
+    ).toHaveProperty('arrayMaxSize');
   });
 
   it('validates service quantities and UUIDs', async () => {

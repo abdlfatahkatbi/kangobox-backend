@@ -74,6 +74,21 @@ describe('EstimateBookingDto', () => {
     );
   });
 
+  it('accepts the shared maximum box and service counts', async () => {
+    const services = Array.from({ length: MAX_SERVICES }, (_, index) => ({
+      serviceId: `550e8400-e29b-41d4-a716-${index
+        .toString()
+        .padStart(12, '0')}`,
+      quantity: 1,
+    }));
+    const dto = plainToInstance(EstimateBookingDto, {
+      boxesCount: MAX_BOXES,
+      services,
+    });
+
+    await expect(validate(dto)).resolves.toHaveLength(0);
+  });
+
   it('rejects extra fields and client-supplied prices', async () => {
     await expect(
       validationPipe.transform(

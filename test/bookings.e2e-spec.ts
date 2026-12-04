@@ -46,7 +46,7 @@ const WRITE_METHODS = [
 const createMockModel = () =>
   Object.fromEntries(WRITE_METHODS.map((method) => [method, jest.fn()]));
 
-describe('Bookings estimate (e2e)', () => {
+describe('Bookings endpoints (e2e)', () => {
   let app: INestApplication<App>;
 
   const prismaMock = {
@@ -63,6 +63,14 @@ describe('Bookings estimate (e2e)', () => {
   };
 
   const serviceId = '550e8400-e29b-41d4-a716-446655440000';
+  const validBooking = {
+    customerName: 'Ahmad Al-Ali',
+    customerPhone: '+963912345678',
+    pickupAddress: '12 Example Street',
+    dropoffAddress: '34 Sample Avenue',
+    boxesCount: 2,
+    scheduledAt: '2026-12-12T08:00:00.000Z',
+  };
   const estimate = {
     boxRentalPrice: new Prisma.Decimal('10.00'),
     boxesCost: new Prisma.Decimal('50.00'),
@@ -89,7 +97,12 @@ describe('Bookings estimate (e2e)', () => {
         { provide: PrismaService, useValue: prismaMock },
         { provide: PricingService, useValue: pricingServiceMock },
       ],
-    }).compile();
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api/v1');
@@ -116,6 +129,8 @@ describe('Bookings estimate (e2e)', () => {
 
   const postEstimate = (body: object) =>
     request(app.getHttpServer()).post('/api/v1/bookings/estimate').send(body);
+  const postBooking = (body: object) =>
+    request(app.getHttpServer()).post('/api/v1/bookings').send(body);
 
   it('allows an unauthenticated visitor to get a successful estimate', async () => {
     const response = await postEstimate({
@@ -147,6 +162,39 @@ describe('Bookings estimate (e2e)', () => {
       expect(pricingServiceMock.calculateEstimate).not.toHaveBeenCalled();
     },
   );
+
+  it('rejects create bookings above the shared box and service limits before pricing or writes', async () => {
+    const tooManyServices = Array.from(
+      { length: MAX_SERVICES + 1 },
+      (_, index) => ({
+        serviceId: `550e8400-e29b-41d4-a716-${index
+          .toString()
+          .padStart(12, '0')}`,
+        quantity: 1,
+      }),
+    );
+
+    await postBooking({
+      ...validBooking,
+      boxesCount: MAX_BOXES + 1,
+    }).expect(400);
+    await postBooking({
+      ...validBooking,
+      services: tooManyServices,
+    }).expect(400);
+
+    expect(pricingServiceMock.calculateEstimate).not.toHaveBeenCalled();
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    for (const model of [
+      prismaMock.order,
+      prismaMock.orderService,
+      prismaMock.orderBox,
+    ]) {
+      for (const write of Object.values(model)) {
+        expect(write).not.toHaveBeenCalled();
+      }
+    }
+  });
 
   it('rejects invalid service IDs, quantities, duplicates, and too many services', async () => {
     const invalidRequests = [

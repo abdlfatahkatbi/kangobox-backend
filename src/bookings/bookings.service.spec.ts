@@ -253,6 +253,24 @@ describe('BookingsService', () => {
     });
   });
 
+  it('returns 503 without creating order data when pricing is not configured', async () => {
+    pricingService.calculateEstimate.mockRejectedValueOnce(
+      new NotFoundException('Box rental pricing has not been configured.'),
+    );
+
+    await expect(
+      service.create(bookingDto, 'authenticated-customer'),
+    ).rejects.toMatchObject({
+      status: 503,
+      message: 'Pricing is currently unavailable',
+    });
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(transaction.order.create).not.toHaveBeenCalled();
+    expect(transaction.orderService.createMany).not.toHaveBeenCalled();
+    expect(transaction.orderBox.createMany).not.toHaveBeenCalled();
+  });
+
   it('rethrows other PricingService errors unchanged', async () => {
     const error = new BadRequestException('Service is inactive.');
     pricingService.calculateEstimate.mockRejectedValueOnce(error);

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsDateString,
@@ -16,6 +17,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MAX_BOXES, MAX_SERVICES } from './booking-limits';
 
 export class CreateBookingServiceDto {
   @ApiProperty({ format: 'uuid' })
@@ -81,10 +83,10 @@ export class CreateBookingDto {
   @Max(2147483647)
   roomsCount?: number | null;
 
-  @ApiProperty({ minimum: 1, example: 5 })
+  @ApiProperty({ minimum: 1, maximum: MAX_BOXES, example: 5 })
   @IsInt()
   @Min(1)
-  @Max(2147483647)
+  @Max(MAX_BOXES)
   boxesCount!: number;
 
   @ApiPropertyOptional({ format: 'date-time' })
@@ -98,11 +100,12 @@ export class CreateBookingDto {
 
   @ApiPropertyOptional({
     type: [CreateBookingServiceDto],
-    description:
-      'Optional services; use an empty array when none are selected.',
+    maxItems: MAX_SERVICES,
+    description: `Optional services; use an empty array when none are selected (maximum ${MAX_SERVICES}).`,
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
+  @ArrayMaxSize(MAX_SERVICES)
   @ArrayUnique((service: CreateBookingServiceDto) => service?.serviceId)
   @ValidateNested({ each: true })
   @Type(() => CreateBookingServiceDto)
