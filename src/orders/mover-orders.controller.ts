@@ -12,7 +12,9 @@ import {
 import { UserRole } from '@prisma/client';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiOperation,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -45,7 +47,9 @@ export class MoverOrdersController {
    */
   @Get()
   @ApiOperation({
-    summary: 'List orders assigned to the authenticated mover',
+    summary: 'List orders assigned to the current mover',
+    description:
+      'Authenticated movers only. Returns orders assigned to the current mover. Filter by decision or execution stage and paginate the results.',
   })
   listMyOrders(
     @CurrentUser() mover: AuthenticatedMover,
@@ -60,6 +64,29 @@ export class MoverOrdersController {
   @Post(':id/decision')
   @ApiOperation({
     summary: 'Accept or reject an assigned order',
+    description:
+      'Only the assigned mover can decide a PENDING order, and the decision can be recorded only once. Include rejectionReason when decision is REJECTED; do not include a reason when it is ACCEPTED.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Internal order UUID returned by GET /mover/orders.',
+    example: '838cbdd4-806a-442b-b3e6-fdf02f1d0df1',
+  })
+  @ApiBody({
+    type: MoverDecisionDto,
+    examples: {
+      accept: {
+        summary: 'Accept the assigned order',
+        value: { decision: 'ACCEPTED' },
+      },
+      reject: {
+        summary: 'Reject with a reason',
+        value: {
+          decision: 'REJECTED',
+          rejectionReason: 'Unavailable on the scheduled date.',
+        },
+      },
+    },
   })
   decideOrder(
     @CurrentUser() mover: AuthenticatedMover,
@@ -74,7 +101,18 @@ export class MoverOrdersController {
    */
   @Patch(':id/stage')
   @ApiOperation({
-    summary: 'Advance an accepted assigned order to its next execution stage',
+    summary: 'Advance to the next execution stage',
+    description:
+      'Available to the mover assigned to an accepted order. Advance one step at a time in this order: NOT_STARTED, PACKING, ON_THE_WAY, then DELIVERED. Send a separate request for each stage; box statuses are updated atomically.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Internal order UUID returned by GET /mover/orders.',
+    example: '838cbdd4-806a-442b-b3e6-fdf02f1d0df1',
+  })
+  @ApiBody({
+    type: UpdateMoverOrderStageDto,
+    schema: { example: { stage: 'PACKING' } },
   })
   updateOrderStage(
     @CurrentUser() mover: AuthenticatedMover,

@@ -11,10 +11,12 @@ import {
 import { UserRole } from '@prisma/client';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -37,9 +39,9 @@ export class BoxesController {
   @Get()
   @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
   @ApiOperation({
-    summary: 'List boxes visible to the authenticated user',
+    summary: 'List boxes available to the account',
     description:
-      'ADMIN sees all boxes; MOVER and CUSTOMER results are restricted to their assigned or owned orders.',
+      'Authentication is required. ADMIN can see all boxes; MOVER can see boxes for assigned orders; CUSTOMER can see boxes for their own orders. Use page and limit to paginate results.',
   })
   @ApiOkResponse({ description: 'Paginated boxes visible to this user.' })
   @ApiResponse({ status: 401, description: 'Authentication is required.' })
@@ -53,22 +55,32 @@ export class BoxesController {
   @Get('qr/:qrPayload')
   @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
   @ApiOperation({
-    summary: 'Read safe box details through its QR payload',
+    summary: 'Get box details from a QR code',
     description:
-      'Requires authentication and verifies the user owns or is assigned to the box order. A QR payload alone does not grant access.',
+      'Authentication and access to the owning or assigned order are required. Scan the generated QR image to obtain the payload; the payload alone does not grant access.',
+  })
+  @ApiParam({
+    name: 'qrPayload',
+    description: 'The random payload embedded in the box QR code.',
+    example: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   })
   @ApiForbiddenResponse({ description: 'The box is outside your orders.' })
   @ApiNotFoundResponse({ description: 'Box not found.' })
   @ApiOkResponse({
-    description: 'Safe box fields only; no customer or order details.',
+    description:
+      'The response uses the success/message/data envelope and contains only safe box fields, with no customer or order details.',
     schema: {
       example: {
-        boxCode: 'KGB-123-BOX-1',
-        boxName: 'Kitchen Box',
-        room: 'Kitchen',
-        isFragile: true,
-        contents: ['Plates', 'Glasses'],
-        status: 'PENDING',
+        success: true,
+        message: 'Request completed successfully',
+        data: {
+          boxCode: 'KGB-123-BOX-1',
+          boxName: 'Kitchen Box',
+          room: 'Kitchen',
+          isFragile: true,
+          contents: ['Plates', 'Glasses'],
+          status: 'PENDING',
+        },
       },
     },
   })
@@ -82,18 +94,30 @@ export class BoxesController {
   @Get(':id/qr')
   @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
   @ApiOperation({
-    summary: 'Generate or retrieve a private QR image for an existing box',
+    summary: 'Generate or retrieve a private box QR image',
     description:
-      'Encodes the existing random qrPayload and returns a five-minute signed image URL.',
+      'The account must have access to the order. The QR image is generated when needed and returned as a signed URL that expires after five minutes.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Box UUID returned by GET /boxes.',
+    example: 'c0a80123-4567-489a-8abc-123456789012',
   })
   @ApiOkResponse({
-    description: 'A private QR image URL signed for five minutes.',
+    description:
+      'The response uses the success/message/data envelope. The signed image URL expires after five minutes; the actual expiresAt value differs for each request.',
     schema: {
       example: {
-        boxId: 'c0a80123-4567-489a-8abc-123456789012',
-        boxCode: 'KGB-123-BOX-1',
-        imageUrl: 'https://res.cloudinary.com/...signed...',
-        expiresAt: '2026-12-02T10:05:00.000Z',
+        success: true,
+        message: 'Request completed successfully',
+        data: {
+          boxId: 'c0a80123-4567-489a-8abc-123456789012',
+          boxCode: 'KGB-123-BOX-1',
+          imageUrl:
+            'https://res.cloudinary.com/example/signed-private-image.png',
+          expiresAt:
+            '<ISO-8601 timestamp about five minutes after the response>',
+        },
       },
     },
   })
@@ -108,9 +132,25 @@ export class BoxesController {
   @Patch(':id')
   @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
   @ApiOperation({
-    summary: 'Update editable box information',
+    summary: 'Update box details',
     description:
-      'Customers can update boxes on their own orders; movers can update assigned orders. Protected identifiers and status cannot be edited.',
+      'Use this after booking to complete the box name, room, fragile flag, and contents. A CUSTOMER must own the order, or a MOVER must be assigned to it. IDs, QR data, and execution status cannot be changed here.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Box UUID returned by GET /boxes.',
+    example: 'c0a80123-4567-489a-8abc-123456789012',
+  })
+  @ApiBody({
+    type: UpdateBoxDto,
+    schema: {
+      example: {
+        boxName: 'Kitchen Box',
+        room: 'Kitchen',
+        isFragile: true,
+        contents: ['Plates', 'Glasses'],
+      },
+    },
   })
   @ApiForbiddenResponse({
     description: 'The box is not assigned to this mover.',
@@ -129,7 +169,14 @@ export class BoxesController {
   @Get(':id')
   @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
   @ApiOperation({
-    summary: 'Get box details visible to the authenticated user',
+    summary: 'Get accessible box details',
+    description:
+      'Returns box details without the private QR payload or Cloudinary identifiers. CUSTOMER can access only boxes for their orders; MOVER can access only boxes for assigned orders.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Box UUID returned by GET /boxes.',
+    example: 'c0a80123-4567-489a-8abc-123456789012',
   })
   @ApiOkResponse({
     description: 'Box information excluding private QR payloads.',
