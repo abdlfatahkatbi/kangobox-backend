@@ -1,4 +1,9 @@
-﻿# Kan Go Box Backend - Team Workplan
+# Kan Go Box Backend - Original Team Workplan
+
+> Historical coordination plan. Some items in this document were later
+> implemented differently or superseded. Use the current source, [API
+> Reference](API_REFERENCE.md), [Architecture](ARCHITECTURE.md), and
+> [Implementation Status](IMPLEMENTATION_STATUS.md) for the actual contract.
 
 ## Shared Contract
 

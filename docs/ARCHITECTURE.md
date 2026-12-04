@@ -1,127 +1,126 @@
-# Kan Go Box Backend — Architecture
+# Architecture
 
-## Runtime Architecture
-
-```text
-Client
-  |
-  | HTTP /api/v1
-  v
-NestJS
-  |- Global ValidationPipe
-  |- JWT / Role / Ownership authorization
-  |- Response interceptor
-  |- Exception filter
-  |- Feature modules
-  |
-  v
-PrismaService
-  |
-  v
-PostgreSQL
-```
-
-The application also exposes Swagger documentation at `/api/docs`.
-
-## Cross-cutting Infrastructure
-
-- `AppModule` registers configuration, throttling, Prisma, and feature modules.
-- `main.ts` configures Helmet, CORS, validation, response wrapping, exception handling, and Swagger.
-- `PrismaService` owns PostgreSQL connection lifecycle.
-- `JwtStrategy` validates access tokens and live user-session state.
-- `JwtAuthGuard` protects authenticated routes.
-- `RolesGuard` enforces role metadata.
-- `CurrentUser` exposes the validated current user to controllers.
-
-## Feature Boundaries
-
-### Workstream 1
-
-- `services` — catalog CRUD and public catalog reads
-- `pricing` — server-authoritative estimates
-- `bookings` — booking DTOs and transaction entry point
-- `boxes` — box records, updates, and QR lookup
-
-This workstream is the owner of the atomic booking transaction that creates `Order`, `OrderService`, and `OrderBox` records.
-
-### Workstream 2
-
-- `auth` — implemented login/register/session functionality
-- `users` — administrative accounts and active mover listing
-- `orders` — administrative order views, assignment, and mover actions
-- `tracking` — public order tracking
-
-This workstream owns order lifecycle decisions and must consume the shared booking transaction rather than duplicate it.
-
-## Booking Transaction Boundary
-
-The only approved design for booking creation is:
+## Runtime request flow
 
 ```text
-POST /api/v1/bookings
-  -> BookingsService
-  -> createBookingTransaction(dto)
-  -> Prisma $transaction
-       -> create Order
-       -> create OrderService rows
-       -> create OrderBox rows
+HTTP client
+  -> NestJS route (/api/v1)
+  -> global throttling, Helmet, and CORS
+  -> strict DTO validation and transformation
+  -> JWT authentication (protected routes)
+  -> role and resource-ownership checks
+  -> feature controller
+  -> feature service and Prisma transaction/query
+  -> PostgreSQL
+  -> response interceptor or global exception filter
 ```
 
-The transaction must validate services and catalog prices before writes. It must not use client-supplied prices or return an estimate that differs from persisted totals.
+Swagger is generated from the current controllers and DTOs at `/api/docs`.
+Successful results are wrapped by `ResponseInterceptor`; errors are normalized
+by `AllExceptionsFilter`.
 
-## Authorization Boundary
+## Application composition
 
-Authentication answers: "Who is this request from?"
+`src/app.module.ts` is the composition root. It registers configuration,
+global throttling, Prisma, and the feature modules:
 
-Role authorization answers: "Does this role allow the endpoint?"
+| Module | Responsibility |
+| --- | --- |
+| `auth` | Registration, login, JWT/refresh tokens, sessions, password reset |
+| `users` | Admin, mover, and customer account management |
+| `services` | Public catalog and admin service operations |
+| `pricing` | Box rental configuration and server-side cost calculation |
+| `bookings` | Estimate, customer booking creation, booking history |
+| `boxes` | Scoped box access, status counts, manual creation, QR and details |
+| `orders` | Admin order operations and assigned mover decisions/stages |
+| `dashboard` | Admin-wide and authenticated-mover dashboard summaries |
+| `tracking` | Public, allowlisted order status lookup |
+| `email` | Password-reset email delivery |
+| `storage` | Private QR image upload and signed access URLs |
+| `prisma` | Prisma client lifecycle |
 
-Ownership authorization answers: "Does this resource belong to this user?"
+Within a feature, controllers define HTTP routes and DTO metadata; services
+contain domain behavior and persistence operations; specs verify the behavior.
+Shared authorization and response handling live under `src/common/`.
 
-A mover endpoint must require all three as applicable:
+## Booking and price boundary
 
-1. Valid JWT and active session
-2. `MOVER` role
-3. Matching `moverId` on the target order
+`POST /api/v1/bookings/estimate` and booking creation use
+`PricingService.calculateEstimate()`. The calculation reads prices from
+PostgreSQL; the client cannot supply a unit price or total.
 
-## Lifecycle State Boundary
+`BookingsService.create()` runs the complete booking write in one Prisma
+transaction:
 
-The mover decision transition starts from `PENDING`.
+```text
+validate/load current prices
+  -> create Order with owner and price snapshots
+  -> create selected OrderService snapshots
+  -> create the requested OrderBox records
+  -> return the public order number and booking summary
+```
+
+Any failure rolls back the transaction. Existing order snapshots are not
+recalculated when the catalog changes.
+
+## Authentication and authorization boundary
+
+Authentication validates the JWT and current session/account state.
+`RolesGuard` checks endpoint role metadata. These checks do not replace
+resource-level authorization:
+
+- Customers may access only their own bookings and boxes.
+- Movers may access or update only orders assigned to their authenticated user
+  ID.
+- Admin routes require the `ADMIN` role.
+- Dashboard summaries derive identity from the access token; clients cannot
+  select another mover's data.
+
+Review `src/auth/strategies/jwt.strategy.ts`, `src/common/guards/`, and the
+service-level ownership checks in `src/bookings/`, `src/boxes/`, and `src/orders/`.
+
+## Order and box lifecycle
+
+Mover decisions start at `PENDING`:
 
 ```text
 PENDING -> ACCEPTED
 PENDING -> REJECTED
 ```
 
-Only `ACCEPTED` orders may enter execution stages:
+Only accepted orders can advance through execution:
 
 ```text
 NOT_STARTED -> PACKING -> ON_THE_WAY -> DELIVERED
 ```
 
-Mover stage updates and `OrderStageLog` writes must be in the same transaction. Admins may correct an accepted order to a different stage only with a required reason; the previous stage, new stage, reason, actor, and timestamp are audited in that same transaction. Rejected orders must not enter execution stages.
+Movers can advance one stage at a time. Admin corrections require an audit
+reason. An order update, stage log, and corresponding box status updates are
+committed atomically.
 
-## Public Information Boundary
+| Execution stage | Box status |
+| --- | --- |
+| `NOT_STARTED` | `PENDING` |
+| `PACKING` | `PACKED` |
+| `ON_THE_WAY` | `IN_TRANSIT` |
+| `DELIVERED` | `DELIVERED` |
 
-Public tracking and QR lookup are untrusted API surfaces. Use explicit allowlists and never return database entities directly.
+## Public data and storage boundary
 
-Typical public fields are limited to:
+Tracking and QR responses use explicit field selections rather than returning
+database records. QR payloads are random identifiers, not credentials: QR
+lookup still requires a valid user and order access. Uploaded QR images are
+private and returned through short-lived signed URLs.
 
-- Public order number
-- Approved lifecycle state
-- Approved public stage
-- Permitted box status
-- Non-sensitive display names
+## Persistence
 
-Do not expose customer phone numbers, full addresses, password fields, internal identifiers, mover-only notes, or credential/session information.
+`prisma/schema.prisma` is the authoritative model. Schema changes are captured
+in `prisma/migrations/`; deployments should apply committed migrations rather
+than edit the database schema manually. Read [Prisma Schema Guide](PRISMA_SCHEMA_GUIDE.md)
+for entity invariants and the migration workflow.
 
-## Consistency and Concurrency
+## Live updates
 
-- Use database unique constraints for public order numbers and QR payloads.
-- Retry rare public-reference collisions.
-- Make mover stage updates conditional on the current accepted state and assigned mover; admin corrections must be conditional on the accepted state and current stage.
-- Persist catalog price snapshots before completion of booking creation.
-- Use Prisma transactions for order, services, boxes, stage updates, and audit logs.
-
-## Real-time Updates
-
-REST polling is the approved tracking update strategy; WebSockets are not used. Clients should poll `GET /api/v1/orders/track/:orderNumber` every 15 seconds while an order is non-terminal, then stop after the mover rejects the order or the execution stage reaches `DELIVERED`. The endpoint remains limited to its public response allowlist and is covered by the global limit of 100 requests per 60 seconds per IP.
+Order tracking uses REST polling; WebSockets are outside the current scope.
+See [Engineering Decisions](DECISIONS.md) and
+`GET /api/v1/orders/track/:orderNumber` in the API reference.

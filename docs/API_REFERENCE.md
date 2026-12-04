@@ -4,7 +4,7 @@ Routes use the `/api/v1` prefix. This document distinguishes implemented endpoin
 
 ## Conventions
 
-- Bearer JWT is used for protected routes.
+- Bearer JWT authentication is required for protected routes.
 - `request.user` contains `id`, `email`, `role`, and `sessionId`.
 - Roles are `ADMIN`, `MOVER`, and `CUSTOMER`.
 - Mover routes require both role authorization and order assignment.
@@ -59,6 +59,8 @@ The endpoint returns the pre-aggregated counts needed by the dashboard home page
 | GET    | `/services`                  | Public   | List enabled services                                       |
 | POST   | `/bookings/estimate`         | Public   | Calculate an estimate from server catalog prices            |
 | POST   | `/bookings`                  | CUSTOMER | Create an atomic booking with its boxes and price snapshots |
+| GET    | `/bookings`                  | CUSTOMER | List the authenticated customer's bookings                  |
+| GET    | `/bookings/:id`              | CUSTOMER | Read one booking owned by the authenticated customer        |
 | GET    | `/orders/track/:orderNumber` | Public   | Read the order status and execution stage for REST polling  |
 
 Public tracking returns `{ orderNumber, status, stage }` only. Clients should poll every 15 seconds while an order is non-terminal, then stop after a `REJECTED` decision or `DELIVERED` stage. The global limit is 100 requests per 60 seconds per IP. The order number is a random, high-entropy identifier; personal contact details, addresses, box details, and internal IDs are not returned. Unknown order numbers return `404`.
@@ -69,12 +71,20 @@ Booking creation requires a bearer token for an active `CUSTOMER` account; only 
 | Method | Endpoint               | Access                                 | Description                                                        |
 | ------ | ---------------------- | -------------------------------------- | ------------------------------------------------------------------ |
 | GET    | `/boxes`               | ADMIN, MOVER, CUSTOMER                 | List boxes visible to the authenticated user                       |
+| GET    | `/boxes/stats`         | ADMIN, MOVER, CUSTOMER                 | Count visible boxes by status                                       |
+| POST   | `/boxes`               | ADMIN, MOVER, CUSTOMER                 | Add a box to an order the caller is allowed to access                |
 | GET    | `/boxes/:id`           | ADMIN, MOVER, CUSTOMER                 | Read a permitted box without exposing its QR payload               |
 | GET    | `/boxes/:id/qr`        | ADMIN, MOVER, CUSTOMER                 | Generate or retrieve a private, signed QR image URL                |
 | GET    | `/boxes/qr/:qrPayload` | ADMIN, MOVER, CUSTOMER                 | Read safe box details after checking order ownership               |
 | PATCH  | `/boxes/:id`           | ADMIN, owning CUSTOMER, assigned MOVER | Update editable box details without changing identifiers or status |
 
 The QR payload is not authorization: the authenticated user must own or be assigned to the order. Customers can complete box name, room, fragile, and contents details after booking. The QR lookup response contains only box code, editable display details, contents, and status. No unauthenticated QR endpoint is implemented.
+
+`GET /boxes` supports pagination and an optional status filter, and includes
+safe order context such as order number and appointment dates.
+`GET /boxes/stats` is scoped to the authenticated user's visible boxes.
+`POST /boxes` adds a box without changing the order's `boxesCount` or quoted
+price.
 
 Each booking creates `boxesCount` boxes with `PENDING` status, empty contents, and `isFragile=false`. Box status follows the order execution stage atomically: `NOT_STARTED -> PENDING`, `PACKING -> PACKED`, `ON_THE_WAY -> IN_TRANSIT`, and `DELIVERED -> DELIVERED`. Admin stage corrections apply the same mapping.
 
@@ -146,4 +156,4 @@ Admins may correct an accepted order to any different execution stage using `PAT
 
 Booking requests may include the optional floor and room-count fields.
 
-The project plan still leaves the real-time tracking transport unresolved: WebSockets are proposed, while REST polling is described as an alternative requiring approval.
+REST polling is the selected tracking approach; WebSockets are outside the current scope.

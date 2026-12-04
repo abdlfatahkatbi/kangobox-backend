@@ -12,12 +12,20 @@
 ```bash
 npm install
 npx prisma generate
+```
+
+Copy `.env.example` to `.env`. Configure `DATABASE_URL`, `JWT_SECRET`, and
+`JWT_REFRESH_SECRET` for local development, then run:
+
+```bash
 npx prisma migrate dev
 npx prisma db seed
 npm run start:dev
 ```
 
 The API runs on `http://localhost:3000/api/v1` by default. Swagger runs at `http://localhost:3000/api/docs`.
+The development seed resets the known demo account credentials and should only
+be run against a local development database.
 
 ## Required Environment Variables
 
@@ -59,32 +67,33 @@ npx prisma db seed
 
 ```text
 src/
-  auth/                 Authentication and sessions
-  common/              Guards, decorators, filters, and interceptors
-  prisma/              Prisma module and service
-  app.module.ts        Root module
-  main.ts              Global pipes, guards, Swagger, and bootstrap
+  auth/                 Authentication, tokens, sessions, and password reset
+  bookings/             Estimates, booking transaction, and customer history
+  boxes/                Box management, status counts, and QR operations
+  dashboard/            Admin and mover dashboard summaries
+  email/                Password-reset email delivery
+  orders/               Admin order operations and mover lifecycle
+  pricing/              Box rental pricing and estimate calculation
+  prisma/               Prisma module and service
+  services/             Public catalog and admin service operations
+  storage/              Private image storage
+  tracking/             Public order status lookup
+  users/                Admin, mover, and customer account management
+  common/               Shared authorization and HTTP infrastructure
+  app.module.ts         Root module
+  main.ts               Application bootstrap and Swagger
 
 prisma/
   schema.prisma        Authoritative database model
   seed.ts              Development seed data
   migrations/          Applied and reviewed migrations
 
-docs/                  Team reference documentation
+test/                   End-to-end tests
+docs/                   Architecture, decisions, API, and setup guides
 ```
 
-Future modules should follow the agreed split:
-
-```text
-services/    Workstream 1
-pricing/     Workstream 1
-bookings/    Workstream 1
-boxes/       Workstream 1
-
-users/       Workstream 2
-orders/      Workstream 2
-tracking/    Workstream 2
-```
+For a reviewer-oriented reading order, start at the repository root
+[README](../README.md) or the [documentation index](README.md).
 
 ## Authentication Conventions
 

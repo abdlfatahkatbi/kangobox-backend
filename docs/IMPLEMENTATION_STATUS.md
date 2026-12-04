@@ -14,7 +14,7 @@ This document separates verified implementation from planned or proposed work. T
 - The implemented enums are `UserRole`, `MoverDecision`, `ExecutionStage`, and `BoxStatus`.
 - `PricingConfig` stores the box rental price used by the pricing service.
 - The estimate formula is `boxRentalPrice * boxesCount + sum(service.price * quantity)`; rental duration is stored but not priced.
-- Seed data creates one `ADMIN`, one `MOVER`, one `CUSTOMER`, and four initial services.
+- Seed data creates one `ADMIN`, one `MOVER`, one `CUSTOMER`, four services, and the default box rental price. Re-running it resets the three local demo accounts; never run it against production or shared data.
 - Prisma migrations exist for the database history.
 
 ### Authentication
@@ -82,18 +82,21 @@ This document separates verified implementation from planned or proposed work. T
 - Customers can look up an order without authentication using its high-entropy order number.
 - The response exposes only the order number, mover decision status, and current execution stage.
 - Unknown order numbers return `404`; contact details, addresses, box data, and internal IDs are excluded.
-- The project plan proposes WebSockets and lists REST polling as an alternative requiring approval; tracking transport is outside this workstream.
+- REST polling is the selected tracking approach. WebSockets are outside the current scope.
 
 ### Boxes integration and lifecycle verification
 
 - Authenticated users can list and read only boxes visible through their role and order ownership.
+- Box listings support status filtering and safe order/appointment context; scoped status counts are available for dashboards.
+- Authorized admins, assigned movers, and owning customers can manually add a box to an accessible order without changing its quoted count or price.
 - Admins, assigned movers, and owning customers can update editable box details; customers can complete box details after booking. Status and identifiers are protected.
 - Authenticated QR lookup returns safe box fields only; a QR payload alone does not grant access.
+- The owning customer can list their bookings and read an individual owned booking.
 - The full lifecycle E2E test covers real PostgreSQL migrations, booking, mover decisions and stages, admin stage correction, box QR scanning, and public tracking.
 
 ## Not Yet Implemented or Not Verified
 
-- WebSockets remain a proposed tracking transport; the project plan treats REST polling as an alternative that requires approval.
+- External deployment configuration and production environment settings are not managed by the application's repository code. Verify them in the hosting environment before deployment.
 
 ## Ownership Split
 
