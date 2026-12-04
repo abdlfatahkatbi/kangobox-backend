@@ -46,17 +46,23 @@ describe('Boxes endpoints (e2e)', () => {
   };
 
   const prisma = {
-    $transaction: jest.fn(),
+    $transaction:
+      jest.fn<(operations: Promise<unknown>[]) => Promise<unknown[]>>(),
     orderBox: {
-      findMany: jest.fn(),
-      count: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
+      findMany: jest.fn<PrismaService['orderBox']['findMany']>(),
+      count: jest.fn<PrismaService['orderBox']['count']>(),
+      findUnique:
+        jest.fn<
+          (
+            ...args: Parameters<PrismaService['orderBox']['findUnique']>
+          ) => Promise<typeof box | null>
+        >(),
+      update: jest.fn<PrismaService['orderBox']['update']>(),
+      updateMany: jest.fn<PrismaService['orderBox']['updateMany']>(),
     },
   };
   const storageService = {
-    uploadImage: jest.fn().mockResolvedValue({
+    uploadImage: jest.fn<StorageService['uploadImage']>().mockResolvedValue({
       imageUrl:
         'https://res.cloudinary.com/test/image/authenticated/boxes/qr.png',
       publicId: 'kangobox/boxes/qr',
@@ -65,11 +71,15 @@ describe('Boxes endpoints (e2e)', () => {
       width: 256,
       height: 256,
     }),
-    deleteImage: jest.fn().mockResolvedValue(undefined),
-    createPrivateAccessUrl: jest.fn().mockReturnValue({
-      url: 'https://signed.example/private.png',
-      expiresAt: new Date('2026-12-01T10:05:00.000Z'),
-    }),
+    deleteImage: jest
+      .fn<StorageService['deleteImage']>()
+      .mockResolvedValue(undefined),
+    createPrivateAccessUrl: jest
+      .fn<StorageService['createPrivateAccessUrl']>()
+      .mockReturnValue({
+        url: 'https://signed.example/private.png',
+        expiresAt: new Date('2026-12-01T10:05:00.000Z'),
+      }),
   };
 
   const auth = (role: UserRole, userId: string) => ({
