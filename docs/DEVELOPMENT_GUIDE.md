@@ -57,11 +57,15 @@ npm run lint
 npm run test
 npm run test:e2e
 npm run test:e2e:flow
+npm run swagger:generate
 npx prisma format
 npx prisma validate
 npx prisma migrate dev --name <migration_name>
 npx prisma db seed
 ```
+
+`npm run swagger:generate` rebuilds the project and writes `swagger.json` at
+the repository root from the current controllers and DTO metadata.
 
 ## Source Structure
 

@@ -1,10 +1,11 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { createSwaggerDocument } from './swagger/swagger-document';
 
 /**
  * Application bootstrap: enables security headers, CORS, strict DTO validation,
@@ -34,16 +35,7 @@ async function bootstrap() {
   app.useGlobalInterceptors(new ResponseInterceptor());
   app.useGlobalFilters(new AllExceptionsFilter());
 
-  const config = new DocumentBuilder()
-    .setTitle('Kan Go Box API')
-    .setDescription(
-      'Kan Go Box API. Start by browsing the services and estimating a booking. For protected endpoints, call POST /api/v1/auth/login and paste the accessToken into the Authorize dialog without adding the word Bearer. Booking requires a CUSTOMER account; admin and mover operations require the corresponding role. Use actual IDs returned by list endpoints instead of the illustrative UUIDs in examples. Example data is for local testing only.',
-    )
-    .setVersion('1.2')
-    .addBearerAuth()
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
+  const document = createSwaggerDocument(app);
   SwaggerModule.setup('api/docs', app, document);
 
   const port = process.env.PORT || 3000;

@@ -7,6 +7,10 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   async onModuleInit() {
+    if (process.env.SKIP_DB_CONNECT === 'true') {
+      return;
+    }
+
     await this.$connect();
   }
 

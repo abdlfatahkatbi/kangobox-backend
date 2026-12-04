@@ -1,0 +1,2785 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1": {
+      "get": {
+        "description": "Returns a short message to confirm that the API server is responding.",
+        "operationId": "AppController_getHello",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Check API health",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "description": "Creates a CUSTOMER account and starts its first session. Copy the accessToken from the response into Authorize to use protected customer endpoints.",
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "fullName": "Ahmad Al-Ali",
+                  "email": "ahmad@example.com",
+                  "phone": "+963912345678",
+                  "password": "StrongPass1!"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RegisterDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Register a customer account",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "description": "Signs in an ADMIN, MOVER, or CUSTOMER account. The examples below match prisma/seed.ts and work only when the target database has been seeded and these accounts did not already exist with different passwords. Copy the accessToken from the response into Authorize. Use the refreshToken only with /auth/refresh. Seed accounts are for local development and must not be used in production.",
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              },
+              "examples": {
+                "admin": {
+                  "summary": "Seed admin account (local development only)",
+                  "value": {
+                    "email": "admin@kangobox.com",
+                    "password": "Admin123!"
+                  }
+                },
+                "mover": {
+                  "summary": "Seed mover account (local development only)",
+                  "value": {
+                    "email": "mover@kangobox.com",
+                    "password": "Mover123!"
+                  }
+                },
+                "customer": {
+                  "summary": "Seed customer account (local development only)",
+                  "value": {
+                    "email": "customer@kangobox.com",
+                    "password": "Customer123!"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sign in and start a session",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "description": "Revokes the submitted refreshToken and returns a new accessToken and refreshToken. Use the latest refreshToken only once.",
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "refreshToken": "PASTE_REFRESH_TOKEN_FROM_LOGIN_RESPONSE"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshTokenDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Refresh session tokens",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "description": "Sends a single-use reset link if the email belongs to an account. The response is intentionally generic so it does not reveal whether the account exists.",
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "email": "customer@example.com"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForgotPasswordDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Request a password reset email",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "description": "Submit the token from the reset link before it expires. All active sessions are revoked when the password is reset.",
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "token": "PASTE_TOKEN_FROM_PASSWORD_RESET_EMAIL",
+                  "newPassword": "NewStrongPass1!"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ResetPasswordDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Set a new password with a reset token",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Revokes only the session associated with the accessToken used for this request.",
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign out this device",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "description": "Revokes all active sessions for the account, including the current session.",
+        "operationId": "AuthController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign out all devices",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "description": "Returns safe information about the account sessions. Secret token values are never returned.",
+        "operationId": "AuthController_listSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active device sessions",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions/{sessionId}": {
+      "delete": {
+        "description": "Revokes the session identified by sessionId if it belongs to the authenticated account.",
+        "operationId": "AuthController_revokeSession",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "description": "Session UUID returned by GET /auth/sessions.",
+            "schema": {
+              "example": "9b03a836-8d75-4bbc-8ac7-8cb638e3c04b",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a device session",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "patch": {
+        "description": "Requires the current password and a strong new password. All sessions are revoked after the password changes.",
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "currentPassword": "CurrentPassword1!",
+                  "newPassword": "NewStrongPass1!"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ChangePasswordDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change password",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Returns the safe profile information for the authenticated account.",
+        "operationId": "AuthController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the current profile",
+        "tags": [
+          "Auth & Sessions"
+        ]
+      }
+    },
+    "/api/v1/bookings/estimate": {
+      "post": {
+        "description": "Public endpoint; authentication is not required. Calculates the current box rental price × boxesCount plus each active service price × quantity. Prices are read from the database, and no records are created. To include a service, first copy its ID from GET /services.",
+        "operationId": "BookingsController_estimate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "boxesCount": 3,
+                  "services": []
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EstimateBookingDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The response uses the standard success/message/data envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request completed successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "boxRentalPrice": {
+                          "type": "string",
+                          "example": "10.00"
+                        },
+                        "boxesCost": {
+                          "type": "string",
+                          "example": "30.00"
+                        },
+                        "servicesTotal": {
+                          "type": "string",
+                          "example": "0.00"
+                        },
+                        "estimatedTotal": {
+                          "type": "string",
+                          "example": "30.00"
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "serviceId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "serviceName": {
+                                "type": "string",
+                                "example": "Packing Service"
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "example": 2
+                              },
+                              "unitPrice": {
+                                "type": "string",
+                                "example": "12.50"
+                              },
+                              "total": {
+                                "type": "string",
+                                "example": "25.00"
+                              }
+                            },
+                            "required": [
+                              "serviceId",
+                              "serviceName",
+                              "quantity",
+                              "unitPrice",
+                              "total"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "boxRentalPrice",
+                        "boxesCost",
+                        "servicesTotal",
+                        "estimatedTotal",
+                        "services"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The estimate request is invalid."
+          },
+          "503": {
+            "description": "Pricing is currently unavailable."
+          }
+        },
+        "summary": "Estimate booking cost",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings": {
+      "post": {
+        "description": "Authorize with the accessToken of a CUSTOMER account. Creates the order, selected services with their prices at booking time, and boxes in one transaction. scheduledAt is the moving appointment; pickupScheduledAt is the optional empty-box pickup appointment. Save the orderNumber from the response for tracking. Use service IDs from GET /services.",
+        "operationId": "BookingsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "customerName": "Ahmad Al-Ali",
+                  "customerPhone": "+963912345678",
+                  "pickupAddress": "12 Example Street",
+                  "dropoffAddress": "34 Sample Avenue",
+                  "pickupFloor": 2,
+                  "dropoffFloor": 0,
+                  "roomsCount": 2,
+                  "boxesCount": 3,
+                  "pickupScheduledAt": "2030-06-14T08:00:00.000Z",
+                  "scheduledAt": "2030-06-15T08:00:00.000Z",
+                  "services": []
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateBookingDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a booking for the authenticated customer",
+        "tags": [
+          "Bookings"
+        ]
+      },
+      "get": {
+        "description": "Returns only the bookings owned by the token subject. Guest and role-scoped accounts are rejected.",
+        "operationId": "BookingsController_listMine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "object"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "object"
+            }
+          },
+          {
+            "name": "stage",
+            "required": false,
+            "in": "query",
+            "description": "Filter by execution stage.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NOT_STARTED",
+                "PACKING",
+                "ON_THE_WAY",
+                "DELIVERED"
+              ]
+            }
+          },
+          {
+            "name": "decision",
+            "required": false,
+            "in": "query",
+            "description": "Filter by mover decision.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "REJECTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated customer bookings."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the authenticated customer orders",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}": {
+      "get": {
+        "description": "Returns 404 when the booking does not exist or belongs to another customer.",
+        "operationId": "BookingsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking details."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read one booking owned by the customer",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/admin/pricing": {
+      "get": {
+        "description": "ADMIN only. Returns the current fixed rental price per box, used for cost estimates and new bookings.",
+        "operationId": "AdminPricingController_getPricing",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The response uses the standard success/message/data envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request completed successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "example": "default"
+                        },
+                        "boxRentalPrice": {
+                          "type": "string",
+                          "example": "50.00"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required."
+          },
+          "403": {
+            "description": "ADMIN role is required."
+          },
+          "404": {
+            "description": "Pricing has not been configured yet."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the current box rental price",
+        "tags": [
+          "Admin pricing"
+        ]
+      },
+      "patch": {
+        "description": "ADMIN only. Sets the fixed rental price per box. Enter a positive number with no more than two decimal places. Existing order prices are not changed.",
+        "operationId": "AdminPricingController_updatePricing",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "boxRentalPrice": "50.00"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdatePricingDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The response uses the standard success/message/data envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request completed successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "example": "default"
+                        },
+                        "boxRentalPrice": {
+                          "type": "string",
+                          "example": "50.00"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The rental price is invalid."
+          },
+          "401": {
+            "description": "Authentication is required."
+          },
+          "403": {
+            "description": "ADMIN role is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set or update the box rental price",
+        "tags": [
+          "Admin pricing"
+        ]
+      }
+    },
+    "/api/v1/boxes": {
+      "get": {
+        "description": "Authentication is required. ADMIN can see all boxes; MOVER can see boxes for assigned orders; CUSTOMER can see boxes for their own orders. Use page and limit to paginate results.",
+        "operationId": "BoxesController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "One-based page number.",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "object"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Number of boxes per page.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "object"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Return only boxes in this status.",
+            "schema": {
+              "example": "PACKED",
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "PACKED",
+                "IN_TRANSIT",
+                "DELIVERED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated boxes visible to this user."
+          },
+          "401": {
+            "description": "Authentication is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List boxes available to the account",
+        "tags": [
+          "Boxes"
+        ]
+      },
+      "post": {
+        "description": "ADMIN can add to any order, MOVER only to an assigned order, and CUSTOMER only to their own order. The server generates boxCode as <orderNumber>-BOX-<n> and a fresh QR payload. order.boxesCount and the price snapshot are intentionally left unchanged, so a manual box never alters the quoted total.",
+        "operationId": "BoxesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "orderId": "c0a80123-4567-489a-8abc-123456789012",
+                  "boxName": "Kitchen Box",
+                  "room": "Kitchen",
+                  "isFragile": true,
+                  "contents": [
+                    "Plates",
+                    "Glasses"
+                  ]
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateBoxDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The newly created box."
+          },
+          "401": {
+            "description": "Authentication is required."
+          },
+          "403": {
+            "description": "The order is outside your access."
+          },
+          "404": {
+            "description": "Order not found."
+          },
+          "409": {
+            "description": "The generated box code conflicted; retry the request."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add one box to an accessible order",
+        "tags": [
+          "Boxes"
+        ]
+      }
+    },
+    "/api/v1/boxes/stats": {
+      "get": {
+        "description": "ADMIN counts every box, MOVER counts boxes on assigned orders, and CUSTOMER counts boxes on their own orders. Use this to render the status summary cards. Must be declared before GET /boxes/:id.",
+        "operationId": "BoxesController_getStats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Box counts grouped by status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Count boxes by status for the account",
+        "tags": [
+          "Boxes"
+        ]
+      }
+    },
+    "/api/v1/boxes/qr/{qrPayload}": {
+      "get": {
+        "description": "Authentication and access to the owning or assigned order are required. Scan the generated QR image to obtain the payload; the payload alone does not grant access.",
+        "operationId": "BoxesController_findByQrPayload",
+        "parameters": [
+          {
+            "name": "qrPayload",
+            "required": true,
+            "in": "path",
+            "description": "The random payload embedded in the box QR code.",
+            "schema": {
+              "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The response uses the success/message/data envelope and contains only safe box fields, with no customer or order details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "success": true,
+                    "message": "Request completed successfully",
+                    "data": {
+                      "boxCode": "KGB-123-BOX-1",
+                      "boxName": "Kitchen Box",
+                      "room": "Kitchen",
+                      "isFragile": true,
+                      "contents": [
+                        "Plates",
+                        "Glasses"
+                      ],
+                      "status": "PENDING"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The box is outside your orders."
+          },
+          "404": {
+            "description": "Box not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get box details from a QR code",
+        "tags": [
+          "Boxes"
+        ]
+      }
+    },
+    "/api/v1/boxes/{id}/qr": {
+      "get": {
+        "description": "The account must have access to the order. The QR image is generated when needed and returned as a signed URL that expires after five minutes.",
+        "operationId": "BoxesController_getQrCode",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Box UUID returned by GET /boxes.",
+            "schema": {
+              "example": "c0a80123-4567-489a-8abc-123456789012",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The response uses the success/message/data envelope. The signed image URL expires after five minutes; the actual expiresAt value differs for each request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "success": true,
+                    "message": "Request completed successfully",
+                    "data": {
+                      "boxId": "c0a80123-4567-489a-8abc-123456789012",
+                      "boxCode": "KGB-123-BOX-1",
+                      "imageUrl": "https://res.cloudinary.com/example/signed-private-image.png",
+                      "expiresAt": "<ISO-8601 timestamp about five minutes after the response>"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Box not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Generate or retrieve a private box QR image",
+        "tags": [
+          "Boxes"
+        ]
+      }
+    },
+    "/api/v1/boxes/{id}": {
+      "patch": {
+        "description": "Use this after booking to complete the box name, room, fragile flag, and contents. A CUSTOMER must own the order, or a MOVER must be assigned to it. IDs, QR data, and execution status cannot be changed here.",
+        "operationId": "BoxesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Box UUID returned by GET /boxes.",
+            "schema": {
+              "example": "c0a80123-4567-489a-8abc-123456789012",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "boxName": "Kitchen Box",
+                  "room": "Kitchen",
+                  "isFragile": true,
+                  "contents": [
+                    "Plates",
+                    "Glasses"
+                  ]
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateBoxDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated box information."
+          },
+          "400": {
+            "description": "Invalid update fields."
+          },
+          "403": {
+            "description": "The box is not assigned to this mover."
+          },
+          "404": {
+            "description": "Box not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update box details",
+        "tags": [
+          "Boxes"
+        ]
+      },
+      "get": {
+        "description": "Returns box details without the private QR payload or Cloudinary identifiers. CUSTOMER can access only boxes for their orders; MOVER can access only boxes for assigned orders.",
+        "operationId": "BoxesController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Box UUID returned by GET /boxes.",
+            "schema": {
+              "example": "c0a80123-4567-489a-8abc-123456789012",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Box information excluding private QR payloads."
+          },
+          "403": {
+            "description": "The box is outside your orders."
+          },
+          "404": {
+            "description": "Box not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get accessible box details",
+        "tags": [
+          "Boxes"
+        ]
+      }
+    },
+    "/api/v1/admin/dashboard": {
+      "get": {
+        "description": "ADMIN only. Returns total orders and counts by mover decision, execution-stage counts for accepted orders, and active/inactive customer and mover counts.",
+        "operationId": "DashboardController_getOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Dashboard summary in the standard success/message/data response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "success": true,
+                    "message": "Request completed successfully",
+                    "data": {
+                      "orders": {
+                        "total": 25,
+                        "byDecision": {
+                          "PENDING": 7,
+                          "ACCEPTED": 15,
+                          "REJECTED": 3
+                        },
+                        "byExecutionStage": {
+                          "NOT_STARTED": 5,
+                          "PACKING": 4,
+                          "ON_THE_WAY": 3,
+                          "DELIVERED": 6
+                        }
+                      },
+                      "customers": {
+                        "total": 120,
+                        "active": 118,
+                        "inactive": 2
+                      },
+                      "movers": {
+                        "total": 12,
+                        "active": 10,
+                        "inactive": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get admin dashboard overview",
+        "tags": [
+          "Admin - Dashboard"
+        ]
+      }
+    },
+    "/api/v1/mover/dashboard": {
+      "get": {
+        "description": "MOVER only. Returns summary counts and a paginated list of orders assigned to the authenticated mover. Use POST /mover/orders/{id}/decision to accept or reject a pending order, and PATCH /mover/orders/{id}/stage to advance an accepted order.",
+        "operationId": "MoverDashboardController_getOverview",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "One-based page number.",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Maximum number of assigned orders to return on this page.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "moverDecision",
+            "required": false,
+            "in": "query",
+            "description": "Filter by mover decision.",
+            "schema": {
+              "example": "PENDING",
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "executionStage",
+            "required": false,
+            "in": "query",
+            "description": "Filter by current execution stage.",
+            "schema": {
+              "example": "PACKING",
+              "type": "string",
+              "enum": [
+                "NOT_STARTED",
+                "PACKING",
+                "ON_THE_WAY",
+                "DELIVERED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assigned-order summary and page of assigned orders in the standard success/message/data response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "success": true,
+                    "message": "Request completed successfully",
+                    "data": {
+                      "summary": {
+                        "assignedOrders": 8,
+                        "byDecision": {
+                          "PENDING": 2,
+                          "ACCEPTED": 5,
+                          "REJECTED": 1
+                        },
+                        "byExecutionStage": {
+                          "NOT_STARTED": 2,
+                          "PACKING": 1,
+                          "ON_THE_WAY": 1,
+                          "DELIVERED": 1
+                        }
+                      },
+                      "orders": {
+                        "items": [
+                          {
+                            "id": "order-uuid",
+                            "orderNumber": "KGB-EXAMPLE"
+                          }
+                        ],
+                        "pagination": {
+                          "page": 1,
+                          "limit": 20,
+                          "total": 8,
+                          "totalPages": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the current mover dashboard",
+        "tags": [
+          "Mover - Dashboard"
+        ]
+      }
+    },
+    "/api/v1/admin/orders": {
+      "get": {
+        "description": "ADMIN only. Returns paginated orders. Filters can be combined; use the orderNumber from POST /bookings to find a booking.",
+        "operationId": "OrdersController_listOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "One-based page number.",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Maximum number of orders to return on this page.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "moverDecision",
+            "required": false,
+            "in": "query",
+            "description": "Filter by mover decision.",
+            "schema": {
+              "example": "PENDING",
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "executionStage",
+            "required": false,
+            "in": "query",
+            "description": "Filter by current execution stage.",
+            "schema": {
+              "example": "PACKING",
+              "type": "string",
+              "enum": [
+                "NOT_STARTED",
+                "PACKING",
+                "ON_THE_WAY",
+                "DELIVERED"
+              ]
+            }
+          },
+          {
+            "name": "orderNumber",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive partial match on the public order number.",
+            "schema": {
+              "example": "KGB-62C97F1DB3E1C5525F11CE6F6096373F",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List and filter orders",
+        "tags": [
+          "Admin - Orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}": {
+      "get": {
+        "description": "ADMIN only. The id is the internal order UUID, not the public orderNumber. Returns customer and assigned mover details, services, boxes, and stage history in chronological order.",
+        "operationId": "OrdersController_getOrderById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Internal order UUID returned by the admin order list.",
+            "schema": {
+              "example": "838cbdd4-806a-442b-b3e6-fdf02f1d0df1",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get order details and stage history",
+        "tags": [
+          "Admin - Orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/assign-mover": {
+      "patch": {
+        "description": "ADMIN only. The mover account must be active and the order decision must be PENDING. Copy the order ID from the order list and the moverId from GET /admin/movers.",
+        "operationId": "OrdersController_assignMover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Internal order UUID, not the public order number.",
+            "schema": {
+              "example": "838cbdd4-806a-442b-b3e6-fdf02f1d0df1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "moverId": "9b03a836-8d75-4bbc-8ac7-8cb638e3c04b"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignMoverDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assign an active mover to a pending order",
+        "tags": [
+          "Admin - Orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/stage": {
+      "patch": {
+        "description": "ADMIN only, for an accepted order. Provide a non-empty reason (up to 500 characters); it is saved with the previous and new stages in the audit log. Box statuses are updated in the same transaction.",
+        "operationId": "OrdersController_overrideOrderStage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Internal order UUID, not the public order number.",
+            "schema": {
+              "example": "838cbdd4-806a-442b-b3e6-fdf02f1d0df1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "stage": "PACKING",
+                  "reason": "Correcting a stage entered incorrectly."
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateAdminOrderStageDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Correct an order stage with an audit reason",
+        "tags": [
+          "Admin - Orders"
+        ]
+      }
+    },
+    "/api/v1/mover/orders": {
+      "get": {
+        "description": "Authenticated movers only. Returns orders assigned to the current mover. Filter by decision or execution stage and paginate the results.",
+        "operationId": "MoverOrdersController_listMyOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "One-based page number.",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Maximum number of assigned orders to return on this page.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "moverDecision",
+            "required": false,
+            "in": "query",
+            "description": "Filter by mover decision.",
+            "schema": {
+              "example": "PENDING",
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "executionStage",
+            "required": false,
+            "in": "query",
+            "description": "Filter by current execution stage.",
+            "schema": {
+              "example": "PACKING",
+              "type": "string",
+              "enum": [
+                "NOT_STARTED",
+                "PACKING",
+                "ON_THE_WAY",
+                "DELIVERED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List orders assigned to the current mover",
+        "tags": [
+          "Mover - Orders"
+        ]
+      }
+    },
+    "/api/v1/mover/orders/{id}/decision": {
+      "post": {
+        "description": "Only the assigned mover can decide a PENDING order, and the decision can be recorded only once. Include rejectionReason when decision is REJECTED; do not include a reason when it is ACCEPTED.",
+        "operationId": "MoverOrdersController_decideOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Internal order UUID returned by GET /mover/orders.",
+            "schema": {
+              "example": "838cbdd4-806a-442b-b3e6-fdf02f1d0df1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoverDecisionDto"
+              },
+              "examples": {
+                "accept": {
+                  "summary": "Accept the assigned order",
+                  "value": {
+                    "decision": "ACCEPTED"
+                  }
+                },
+                "reject": {
+                  "summary": "Reject with a reason",
+                  "value": {
+                    "decision": "REJECTED",
+                    "rejectionReason": "Unavailable on the scheduled date."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Accept or reject an assigned order",
+        "tags": [
+          "Mover - Orders"
+        ]
+      }
+    },
+    "/api/v1/mover/orders/{id}/stage": {
+      "patch": {
+        "description": "Available to the mover assigned to an accepted order. Advance one step at a time in this order: NOT_STARTED, PACKING, ON_THE_WAY, then DELIVERED. Send a separate request for each stage; box statuses are updated atomically.",
+        "operationId": "MoverOrdersController_updateOrderStage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Internal order UUID returned by GET /mover/orders.",
+            "schema": {
+              "example": "838cbdd4-806a-442b-b3e6-fdf02f1d0df1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "stage": "PACKING"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateMoverOrderStageDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Advance to the next execution stage",
+        "tags": [
+          "Mover - Orders"
+        ]
+      }
+    },
+    "/api/v1/services": {
+      "get": {
+        "description": "Public endpoint that returns active services only. Copy a service ID from the response when requesting an estimate or creating a booking.",
+        "operationId": "ServicesController_findPublic",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "List active services",
+        "tags": [
+          "Services"
+        ]
+      }
+    },
+    "/api/v1/admin/services": {
+      "get": {
+        "description": "ADMIN only. Supports search, active-status filtering, and pagination. Inactive services appear here but cannot be used in new booking estimates.",
+        "operationId": "AdminServicesController_findAll",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "example": "packing",
+              "type": "string"
+            }
+          },
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List services for administration",
+        "tags": [
+          "Admin services"
+        ]
+      },
+      "post": {
+        "description": "ADMIN only. Creates an active service. The price must be positive; changing it later does not affect prices stored on existing orders.",
+        "operationId": "AdminServicesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "name": "Fragile Items Packing",
+                  "description": "Protective wrapping for glassware and electronics",
+                  "thumbnailUrl": "https://example.com/fragile-packing.jpg",
+                  "price": "15.00",
+                  "pricingUnit": "FIXED"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateServiceDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a service to the catalog",
+        "tags": [
+          "Admin services"
+        ]
+      }
+    },
+    "/api/v1/admin/services/{id}": {
+      "put": {
+        "description": "ADMIN only. Updates only the fields provided; send one or more fields. The new price applies to future estimates and bookings and does not change the service price snapshot on existing orders.",
+        "operationId": "AdminServicesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Service UUID returned by GET /admin/services or GET /services.",
+            "schema": {
+              "example": "550e8400-e29b-41d4-a716-446655440000",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "name": "Fragile Items Packing",
+                  "description": "Protective wrapping for fragile belongings",
+                  "price": "18.00",
+                  "pricingUnit": "FIXED"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateServiceDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update service details",
+        "tags": [
+          "Admin services"
+        ]
+      },
+      "delete": {
+        "description": "ADMIN only. A service can be deleted if it is not associated with an existing order. If it has been used in a booking, deactivate it instead.",
+        "operationId": "AdminServicesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Service UUID returned by GET /admin/services or GET /services.",
+            "schema": {
+              "example": "550e8400-e29b-41d4-a716-446655440000",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an unused service",
+        "tags": [
+          "Admin services"
+        ]
+      }
+    },
+    "/api/v1/admin/services/{id}/toggle": {
+      "patch": {
+        "description": "ADMIN only. Toggles the service between active and inactive. Inactive services are hidden from public listings and rejected in new estimates.",
+        "operationId": "AdminServicesController_toggle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Service UUID returned by GET /admin/services or GET /services.",
+            "schema": {
+              "example": "550e8400-e29b-41d4-a716-446655440000",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Toggle service availability",
+        "tags": [
+          "Admin services"
+        ]
+      }
+    },
+    "/api/v1/orders/track/{orderNumber}": {
+      "get": {
+        "description": "Public endpoint; authentication is not required. Use the orderNumber returned by POST /bookings. Returns only the mover decision and execution stage, and does not expose contact details or addresses.",
+        "operationId": "TrackingController_trackOrder",
+        "parameters": [
+          {
+            "name": "orderNumber",
+            "required": true,
+            "in": "path",
+            "description": "Public order number returned by POST /bookings.",
+            "schema": {
+              "example": "KGB-62C97F1DB3E1C5525F11CE6F6096373F",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Order not found."
+          }
+        },
+        "summary": "Track order status",
+        "tags": [
+          "Order Tracking"
+        ]
+      }
+    },
+    "/api/v1/admin/admins": {
+      "post": {
+        "description": "ADMIN only. Creates an additional admin account with the supplied initial password. The response does not include the password hash or session tokens.",
+        "operationId": "AdminsController_createAdmin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "fullName": "Sara Admin",
+                  "email": "sara@example.com",
+                  "phone": "+963912345679",
+                  "password": "StrongPass1!"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateAdminDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an admin account",
+        "tags": [
+          "Admin - Admin Accounts"
+        ]
+      },
+      "get": {
+        "description": "ADMIN only. Omit isActive to list all accounts, or use true/false to filter by status. Password hashes and session data are not returned.",
+        "operationId": "AdminsController_listAdmins",
+        "parameters": [
+          {
+            "name": "isActive",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List admin accounts",
+        "tags": [
+          "Admin - Admin Accounts"
+        ]
+      }
+    },
+    "/api/v1/admin/admins/{id}/status": {
+      "patch": {
+        "description": "ADMIN only. Send isActive=true to activate or false to deactivate the account. An admin cannot deactivate their own account.",
+        "operationId": "AdminsController_setAdminActiveStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Admin account UUID returned by GET /admin/admins.",
+            "schema": {
+              "example": "9b03a836-8d75-4bbc-8ac7-8cb638e3c04b",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMoverStatusDto"
+              },
+              "examples": {
+                "deactivate": {
+                  "summary": "Deactivate account",
+                  "value": {
+                    "isActive": false
+                  }
+                },
+                "activate": {
+                  "summary": "Activate account",
+                  "value": {
+                    "isActive": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Activate or deactivate another admin account",
+        "tags": [
+          "Admin - Admin Accounts"
+        ]
+      }
+    },
+    "/api/v1/admin/customers": {
+      "get": {
+        "description": "ADMIN only. Returns customer name, email, phone, account status, and creation date. Omit isActive to list all customers, or use true/false to filter by status. Password hashes and session data are not returned.",
+        "operationId": "CustomersController_listCustomers",
+        "parameters": [
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Optionally filter customers by account status.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer accounts with safe profile fields only; password hashes and session data are excluded."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List customer accounts",
+        "tags": [
+          "Admin - Customers"
+        ]
+      }
+    },
+    "/api/v1/admin/movers": {
+      "post": {
+        "description": "ADMIN only. Creates an active mover account with an initial password. Copy the mover ID from the response to assign the mover to an order. The password hash is never returned.",
+        "operationId": "UsersController_createMover",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "fullName": "Khaled Al-Shami",
+                  "email": "mover@example.com",
+                  "phone": "+963955112233",
+                  "password": "MoverPass1!"
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateMoverDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a mover account",
+        "tags": [
+          "Admin - Movers"
+        ]
+      },
+      "get": {
+        "description": "ADMIN only. Omit isActive to list all movers, or use true/false to filter by status. Use the ID of an active mover when assigning an order.",
+        "operationId": "UsersController_listMovers",
+        "parameters": [
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Optionally filter movers by account status.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List mover accounts",
+        "tags": [
+          "Admin - Movers"
+        ]
+      }
+    },
+    "/api/v1/admin/movers/{id}/status": {
+      "patch": {
+        "description": "ADMIN only. Send isActive=true to activate or false to deactivate the account.",
+        "operationId": "UsersController_setMoverActiveStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Mover account UUID returned by GET /admin/movers.",
+            "schema": {
+              "example": "9b03a836-8d75-4bbc-8ac7-8cb638e3c04b",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMoverStatusDto"
+              },
+              "examples": {
+                "deactivate": {
+                  "summary": "Deactivate mover",
+                  "value": {
+                    "isActive": false
+                  }
+                },
+                "activate": {
+                  "summary": "Activate mover",
+                  "value": {
+                    "isActive": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Activate or deactivate a mover account",
+        "tags": [
+          "Admin - Movers"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Kan Go Box API",
+    "description": "Kan Go Box API. Start by browsing the services and estimating a booking. For protected endpoints, call POST /api/v1/auth/login and paste the accessToken into the Authorize dialog without adding the word Bearer. Booking requires a CUSTOMER account; admin and mover operations require the corresponding role. Use actual IDs returned by list endpoints instead of the illustrative UUIDs in examples. Example data is for local testing only.",
+    "version": "1.2",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "RegisterDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "Ahmad Al-Ali",
+            "maxLength": 80
+          },
+          "email": {
+            "type": "string",
+            "example": "ahmad@example.com"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+963912345678"
+          },
+          "password": {
+            "type": "string",
+            "example": "StrongPass1!",
+            "description": "Min 8 chars, at least 1 uppercase, 1 lowercase, and 1 number"
+          }
+        },
+        "required": [
+          "fullName",
+          "email",
+          "phone",
+          "password"
+        ]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin@kangobox.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "Admin123!"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "RefreshTokenDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      },
+      "ForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "customer@kangobox.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "a1b2c3d4e5f6..."
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "NewStrongPass1!",
+            "description": "Min 8 chars, at least 1 uppercase, 1 lowercase, and 1 number"
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "example": "Admin123!"
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "NewStrongPass1!",
+            "description": "Min 8 chars, at least 1 uppercase, 1 lowercase, and 1 number"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "EstimateBookingServiceDto": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 2
+          }
+        },
+        "required": [
+          "serviceId",
+          "quantity"
+        ]
+      },
+      "EstimateBookingDto": {
+        "type": "object",
+        "properties": {
+          "boxesCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "example": 5
+          },
+          "services": {
+            "maxItems": 20,
+            "description": "Optional services; omit or pass an empty array for none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EstimateBookingServiceDto"
+            }
+          }
+        },
+        "required": [
+          "boxesCount"
+        ]
+      },
+      "CreateBookingServiceDto": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1,
+            "example": 2
+          }
+        },
+        "required": [
+          "serviceId",
+          "quantity"
+        ]
+      },
+      "CreateBookingDto": {
+        "type": "object",
+        "properties": {
+          "customerName": {
+            "type": "string",
+            "example": "Ahmad Al-Ali",
+            "maxLength": 80
+          },
+          "customerPhone": {
+            "type": "string",
+            "example": "+963912345678"
+          },
+          "pickupAddress": {
+            "type": "string",
+            "example": "12 Example Street"
+          },
+          "dropoffAddress": {
+            "type": "string",
+            "example": "34 Sample Avenue"
+          },
+          "pickupFloor": {
+            "type": "object",
+            "minimum": 0,
+            "example": 2
+          },
+          "dropoffFloor": {
+            "type": "object",
+            "minimum": 0,
+            "example": 0
+          },
+          "roomsCount": {
+            "type": "object",
+            "minimum": 1,
+            "example": 3
+          },
+          "boxesCount": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "example": 5
+          },
+          "pickupScheduledAt": {
+            "type": "object",
+            "format": "date-time"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-12T08:00:00.000Z"
+          },
+          "services": {
+            "maxItems": 20,
+            "description": "Optional services; use an empty array when none are selected (maximum 20).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateBookingServiceDto"
+            }
+          }
+        },
+        "required": [
+          "customerName",
+          "customerPhone",
+          "pickupAddress",
+          "dropoffAddress",
+          "boxesCount",
+          "scheduledAt"
+        ]
+      },
+      "UpdatePricingDto": {
+        "type": "object",
+        "properties": {
+          "boxRentalPrice": {
+            "type": "number",
+            "example": 50,
+            "description": "Fixed rental price per box. Must be positive and have at most two decimal places."
+          }
+        },
+        "required": [
+          "boxRentalPrice"
+        ]
+      },
+      "CreateBoxDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Order that will own the new box.",
+            "example": "c0a80123-4567-489a-8abc-123456789012"
+          },
+          "boxName": {
+            "type": "string",
+            "example": "Kitchen Box",
+            "maxLength": 100
+          },
+          "room": {
+            "type": "string",
+            "example": "Kitchen",
+            "maxLength": 100
+          },
+          "isFragile": {
+            "type": "boolean",
+            "example": true
+          },
+          "contents": {
+            "example": [
+              "Plates",
+              "Glasses"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "orderId"
+        ]
+      },
+      "UpdateBoxDto": {
+        "type": "object",
+        "properties": {
+          "boxName": {
+            "type": "string",
+            "example": "Kitchen Box",
+            "maxLength": 100
+          },
+          "room": {
+            "type": "string",
+            "example": "Kitchen",
+            "maxLength": 100
+          },
+          "isFragile": {
+            "type": "boolean",
+            "example": true
+          },
+          "contents": {
+            "example": [
+              "Plates",
+              "Glasses"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AssignMoverDto": {
+        "type": "object",
+        "properties": {
+          "moverId": {
+            "type": "string",
+            "example": "9b03a836-8d75-4bbc-8ac7-8cb638e3c04b"
+          }
+        },
+        "required": [
+          "moverId"
+        ]
+      },
+      "UpdateAdminOrderStageDto": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "PACKING",
+              "ON_THE_WAY",
+              "DELIVERED"
+            ],
+            "example": "PACKING"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Correcting a stage entered incorrectly by the mover.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "stage",
+          "reason"
+        ]
+      },
+      "MoverDecisionDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED"
+            ],
+            "example": "ACCEPTED"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "example": "Unable to complete the move on the scheduled date.",
+            "maxLength": 500,
+            "description": "Required only when decision is REJECTED."
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "UpdateMoverOrderStageDto": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "PACKING",
+              "ON_THE_WAY",
+              "DELIVERED"
+            ],
+            "example": "PACKING"
+          }
+        },
+        "required": [
+          "stage"
+        ]
+      },
+      "CreateServiceDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Fragile Items Packing",
+            "maxLength": 100
+          },
+          "description": {
+            "type": "object",
+            "example": "Protective wrapping for glassware and electronics"
+          },
+          "thumbnailUrl": {
+            "type": "object",
+            "example": "https://example.com/fragile-packing.jpg"
+          },
+          "price": {
+            "type": "string",
+            "example": "15.00",
+            "description": "Positive catalog price with up to two decimal places."
+          },
+          "pricingUnit": {
+            "type": "string",
+            "example": "FIXED"
+          }
+        },
+        "required": [
+          "name",
+          "price"
+        ]
+      },
+      "UpdateServiceDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Fragile Items Packing",
+            "maxLength": 100
+          },
+          "description": {
+            "type": "object",
+            "example": "Protective wrapping for glassware and electronics"
+          },
+          "thumbnailUrl": {
+            "type": "object",
+            "example": "https://example.com/fragile-packing.jpg"
+          },
+          "price": {
+            "type": "string",
+            "example": "15.00",
+            "description": "Positive catalog price with up to two decimal places."
+          },
+          "pricingUnit": {
+            "type": "string",
+            "example": "FIXED"
+          }
+        }
+      },
+      "CreateAdminDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "Ahmad Al-Ali",
+            "maxLength": 80
+          },
+          "email": {
+            "type": "string",
+            "example": "ahmad@example.com",
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string",
+            "example": "+963912345678"
+          },
+          "password": {
+            "type": "string",
+            "example": "StrongPass1!",
+            "description": "Min 8 chars, at least 1 uppercase, 1 lowercase, and 1 number"
+          }
+        },
+        "required": [
+          "fullName",
+          "email",
+          "password"
+        ]
+      },
+      "SetMoverStatusDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "isActive"
+        ]
+      },
+      "CreateMoverDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "Ahmad Al-Ali",
+            "maxLength": 80
+          },
+          "email": {
+            "type": "string",
+            "example": "ahmad@example.com",
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string",
+            "example": "+963912345678"
+          },
+          "password": {
+            "type": "string",
+            "example": "StrongPass1!",
+            "description": "Min 8 chars, at least 1 uppercase, 1 lowercase, and 1 number"
+          }
+        },
+        "required": [
+          "fullName",
+          "email",
+          "password"
+        ]
+      }
+    }
+  }
+}
