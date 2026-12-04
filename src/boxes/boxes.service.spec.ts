@@ -133,7 +133,26 @@ describe('BoxesService', () => {
     );
   });
 
-  it('updates only fields explicitly permitted by the update DTO', async () => {
+  it('lets the owning customer update box details after booking', async () => {
+    await service.update(
+      boxId,
+      { boxName: 'Office Box', isFragile: true, contents: ['Books'] },
+      customer,
+    );
+
+    expect(prisma.orderBox.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: boxId },
+        data: {
+          boxName: 'Office Box',
+          isFragile: true,
+          contents: ['Books'],
+        },
+      }),
+    );
+  });
+
+  it('updates only fields explicitly permitted by the update DTO for a mover', async () => {
     await service.update(
       boxId,
       { boxName: 'Office Box', isFragile: true, contents: ['Books'] },
@@ -171,11 +190,16 @@ describe('BoxesService', () => {
     expect(prisma.orderBox.update).not.toHaveBeenCalled();
   });
 
-  it('rejects customers from box management operations even when they own the order', async () => {
+  it('rejects a customer from another order', async () => {
+    prisma.orderBox.findUnique.mockResolvedValueOnce({
+      ...box,
+      order: { customerId: 'different-customer', moverId },
+    });
+
     await expect(
       service.update(boxId, { room: 'Hall' }, customer),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.orderBox.findUnique).not.toHaveBeenCalled();
+    expect(prisma.orderBox.update).not.toHaveBeenCalled();
   });
 
   it('generates a private QR image from the existing payload and persists its asset ID', async () => {

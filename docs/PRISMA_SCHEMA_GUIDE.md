@@ -32,11 +32,6 @@ The authoritative model is `prisma/schema.prisma`. This guide explains its invar
 - `IN_TRANSIT`
 - `DELIVERED`
 
-### `RentalDurationUnit`
-
-- `DAYS`
-- `WEEKS`
-
 ## Entity Rules
 
 ### `User`
@@ -74,9 +69,11 @@ The authoritative model is `prisma/schema.prisma`. This guide explains its invar
 - `customerId` is nullable in the schema, but API-created bookings require an authenticated CUSTOMER and persist that identity.
 - `moverId` is optional until assignment.
 - `customerName` and `customerPhone` remain required booking contact fields.
+- `pickupScheduledAt` is the empty-box pickup time; `scheduledAt` is the move time.
 - `moverDecision` defaults to `PENDING`.
 - `executionStage` defaults to `NOT_STARTED`.
 - `estimatedTotal` stores the server-calculated booking total.
+- The estimate is `boxRentalPrice * boxesCount + selected service prices multiplied by quantity`.
 - `servicesTotal` and other summary fields are snapshots or server summaries.
 
 ### `OrderService`
@@ -93,6 +90,8 @@ The authoritative model is `prisma/schema.prisma`. This guide explains its invar
 - `contents` defaults to an empty JSON array.
 - `isFragile` defaults to `false`.
 - `status` defaults to `PENDING`.
+- Box status follows the order execution stage and is updated in the same transaction as mover transitions or audited admin corrections.
+- The owning customer can complete editable box details after booking; status and identifiers are not customer-editable.
 - QR payloads must be cryptographically random and non-guessable.
 
 ### `OrderStageLog`

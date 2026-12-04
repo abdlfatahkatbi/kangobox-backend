@@ -87,13 +87,6 @@ export class CreateBookingDto {
   @Max(2147483647)
   boxesCount!: number;
 
-  @ApiPropertyOptional({ minimum: 1, example: 7 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(2147483647)
-  rentalDuration?: number | null;
-
   @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
   @IsDateString()

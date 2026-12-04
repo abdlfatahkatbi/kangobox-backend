@@ -13,12 +13,16 @@ import { AllExceptionsFilter } from '../common/filters/http-exception.filter';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { ResponseInterceptor } from '../common/interceptors/response.interceptor';
 import { UsersController } from './users.controller';
+import { AdminsController } from './admins.controller';
 import { UsersService } from './users.service';
 
 describe('UsersController (HTTP)', () => {
   let app: INestApplication<App>;
 
   const usersService = {
+    createAdmin: jest.fn(),
+    listAdmins: jest.fn(),
+    setAdminActiveStatus: jest.fn(),
     createMover: jest.fn(),
     listMovers: jest.fn(),
     setMoverActiveStatus: jest.fn(),
@@ -26,17 +30,16 @@ describe('UsersController (HTTP)', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [UsersController],
-      providers: [
-        { provide: UsersService, useValue: usersService },
-        Reflector,
-      ],
+      controllers: [AdminsController, UsersController],
+      providers: [{ provide: UsersService, useValue: usersService }, Reflector],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({
         canActivate: (context: {
           switchToHttp: () => {
-            getRequest: () => Request & { user?: { role: UserRole } };
+            getRequest: () => Request & {
+              user?: { id: string; role: UserRole };
+            };
           };
         }) => {
           const req = context.switchToHttp().getRequest();
@@ -47,6 +50,7 @@ describe('UsersController (HTTP)', () => {
           }
 
           req.user = {
+            id: 'admin-id',
             role:
               authorization === 'Bearer admin-token'
                 ? UserRole.ADMIN
@@ -69,6 +73,64 @@ describe('UsersController (HTTP)', () => {
     app.useGlobalInterceptors(new ResponseInterceptor());
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
+  });
+
+  it('creates an admin through the admin-only HTTP route', async () => {
+    const admin = {
+      id: 'admin-2',
+      fullName: 'Sara Admin',
+      email: 'sara@example.com',
+      role: UserRole.ADMIN,
+      isActive: true,
+    };
+    usersService.createAdmin.mockResolvedValue(admin);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/admin/admins')
+      .set('Authorization', 'Bearer admin-token')
+      .send({
+        fullName: 'Sara Admin',
+        email: 'SARA@example.com',
+        phone: '+963912345679',
+        password: 'StrongPass1!',
+      })
+      .expect(201);
+
+    expect(usersService.createAdmin).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'sara@example.com' }),
+    );
+    expect(response.body.data).toEqual(admin);
+  });
+
+  it('lists admins with the parsed active-state filter', async () => {
+    usersService.listAdmins.mockResolvedValue([]);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/admins?isActive=false')
+      .set('Authorization', 'Bearer admin-token')
+      .expect(200);
+
+    expect(usersService.listAdmins).toHaveBeenCalledWith(false);
+  });
+
+  it('updates admin status and passes the current admin identity', async () => {
+    usersService.setAdminActiveStatus.mockResolvedValue({
+      id: 'admin-2',
+      role: UserRole.ADMIN,
+      isActive: false,
+    });
+
+    await request(app.getHttpServer())
+      .patch('/api/v1/admin/admins/9b03a836-8d75-4bbc-8ac7-8cb638e3c04b/status')
+      .set('Authorization', 'Bearer admin-token')
+      .send({ isActive: false })
+      .expect(200);
+
+    expect(usersService.setAdminActiveStatus).toHaveBeenCalledWith(
+      '9b03a836-8d75-4bbc-8ac7-8cb638e3c04b',
+      false,
+      'admin-id',
+    );
   });
 
   beforeEach(() => {

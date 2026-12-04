@@ -4,7 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ExecutionStage, MoverDecision, UserRole } from '@prisma/client';
+import {
+  BoxStatus,
+  ExecutionStage,
+  MoverDecision,
+  UserRole,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AssignMoverDto } from './dto/assign-mover.dto';
 import { MoverDecisionDto } from './dto/mover-decision.dto';
@@ -28,6 +33,9 @@ describe('OrdersService', () => {
     orderStageLog: {
       create: jest.fn(),
     },
+    orderBox: {
+      updateMany: jest.fn(),
+    },
   };
 
   const prisma = {
@@ -49,10 +57,7 @@ describe('OrdersService', () => {
     );
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        OrdersService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [OrdersService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get(OrdersService);
@@ -171,7 +176,10 @@ describe('OrdersService', () => {
     'prevents reassignment after a mover decision of %s',
     async (moverDecision) => {
       transaction.user.findFirst.mockResolvedValue({ id: moverId });
-      transaction.order.findUnique.mockResolvedValue({ id: orderId, moverDecision });
+      transaction.order.findUnique.mockResolvedValue({
+        id: orderId,
+        moverDecision,
+      });
 
       await expect(
         service.assignMover(orderId, { moverId }),
@@ -391,11 +399,7 @@ describe('OrdersService', () => {
     transaction.order.findUniqueOrThrow.mockResolvedValue(updatedOrder);
 
     await expect(
-      service.updateMoverOrderStage(
-        orderId,
-        moverId,
-        ExecutionStage.PACKING,
-      ),
+      service.updateMoverOrderStage(orderId, moverId, ExecutionStage.PACKING),
     ).resolves.toEqual(updatedOrder);
 
     expect(transaction.order.findFirst).toHaveBeenCalledWith({
@@ -423,7 +427,34 @@ describe('OrdersService', () => {
         changedBy: moverId,
       },
     });
+    expect(transaction.orderBox.updateMany).toHaveBeenCalledWith({
+      where: { orderId },
+      data: { status: BoxStatus.PACKED },
+    });
   });
+
+  it.each([
+    [ExecutionStage.NOT_STARTED, ExecutionStage.PACKING, BoxStatus.PACKED],
+    [ExecutionStage.PACKING, ExecutionStage.ON_THE_WAY, BoxStatus.IN_TRANSIT],
+    [ExecutionStage.ON_THE_WAY, ExecutionStage.DELIVERED, BoxStatus.DELIVERED],
+  ] as const)(
+    'synchronizes boxes from %s to %s with status %s',
+    async (currentStage, nextStage, boxStatus) => {
+      transaction.order.findFirst.mockResolvedValue({
+        id: orderId,
+        executionStage: currentStage,
+      });
+      transaction.order.updateMany.mockResolvedValue({ count: 1 });
+      transaction.order.findUniqueOrThrow.mockResolvedValue({ id: orderId });
+
+      await service.updateMoverOrderStage(orderId, moverId, nextStage);
+
+      expect(transaction.orderBox.updateMany).toHaveBeenCalledWith({
+        where: { orderId },
+        data: { status: boxStatus },
+      });
+    },
+  );
 
   it('lets an admin correct an accepted order stage with an audited reason', async () => {
     const adminId = 'c0d157a8-07cc-4fea-97d2-8b8887edbce7';
@@ -462,6 +493,10 @@ describe('OrdersService', () => {
         reason: 'Correcting an incorrect stage',
         changedBy: adminId,
       },
+    });
+    expect(transaction.orderBox.updateMany).toHaveBeenCalledWith({
+      where: { orderId },
+      data: { status: BoxStatus.PACKED },
     });
   });
 
@@ -522,11 +557,7 @@ describe('OrdersService', () => {
     transaction.order.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.updateMoverOrderStage(
-        orderId,
-        moverId,
-        ExecutionStage.PACKING,
-      ),
+      service.updateMoverOrderStage(orderId, moverId, ExecutionStage.PACKING),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(transaction.order.updateMany).not.toHaveBeenCalled();
     expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
@@ -561,11 +592,7 @@ describe('OrdersService', () => {
     transaction.order.updateMany.mockResolvedValue({ count: 0 });
 
     await expect(
-      service.updateMoverOrderStage(
-        orderId,
-        moverId,
-        ExecutionStage.PACKING,
-      ),
+      service.updateMoverOrderStage(orderId, moverId, ExecutionStage.PACKING),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
     expect(transaction.order.findUniqueOrThrow).not.toHaveBeenCalled();

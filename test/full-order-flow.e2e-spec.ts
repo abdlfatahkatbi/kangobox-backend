@@ -1,10 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  it,
-} from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import {
   BoxStatus,
   ExecutionStage,
@@ -42,7 +36,9 @@ describe('Full order lifecycle (PostgreSQL e2e)', () => {
 
   beforeAll(async () => {
     if (!baseUrl) {
-      throw new Error('E2E_BASE_URL must point to the isolated test API server.');
+      throw new Error(
+        'E2E_BASE_URL must point to the isolated test API server.',
+      );
     }
 
     const customer = await prisma.user.findUniqueOrThrow({
@@ -74,6 +70,7 @@ describe('Full order lifecycle (PostgreSQL e2e)', () => {
         customerPhone: '+963912345678',
         pickupAddress: '10 E2E Pickup Street',
         dropoffAddress: '20 E2E Dropoff Street',
+        pickupScheduledAt: '2027-01-14T08:00:00.000Z',
         boxesCount: 2,
         scheduledAt: '2027-01-15T08:00:00.000Z',
         services: [],
@@ -90,6 +87,7 @@ describe('Full order lifecycle (PostgreSQL e2e)', () => {
         id: true,
         customerId: true,
         moverId: true,
+        pickupScheduledAt: true,
         estimatedTotal: true,
         boxes: {
           orderBy: { boxCode: 'asc' },
@@ -104,17 +102,28 @@ describe('Full order lifecycle (PostgreSQL e2e)', () => {
     orderId = order.id;
     expect(order.customerId).toBe(customerId);
     expect(order.moverId).toBeNull();
+    expect(order.pickupScheduledAt?.toISOString()).toBe(
+      '2027-01-14T08:00:00.000Z',
+    );
     expect(order.estimatedTotal.toFixed(2)).toBe('100.00');
     expect(order.boxes).toHaveLength(2);
     expect(new Set(order.boxes.map((box) => box.qrPayload)).size).toBe(2);
     expect(
       order.boxes.every(
-        (box) => box.qrPayload.length === 64 && box.status === BoxStatus.PENDING,
+        (box) =>
+          box.qrPayload.length === 64 && box.status === BoxStatus.PENDING,
       ),
     ).toBe(true);
 
     boxId = order.boxes[0].id;
     qrPayload = order.boxes[0].qrPayload;
+
+    const customerBoxUpdate = await request(baseUrl!)
+      .patch(`/api/v1/boxes/${boxId}`)
+      .set(bearer(customerToken))
+      .send({ boxName: 'Customer Kitchen Box', room: 'Kitchen' })
+      .expect(200);
+    expect(customerBoxUpdate.body.data.boxName).toBe('Customer Kitchen Box');
 
     const customerBoxResponse = await request(baseUrl!)
       .get(`/api/v1/boxes/${boxId}`)
@@ -164,6 +173,13 @@ describe('Full order lifecycle (PostgreSQL e2e)', () => {
         .send({ stage })
         .expect(200);
     }
+    const deliveredBoxes = await prisma.orderBox.findMany({
+      where: { orderId },
+      select: { status: true },
+    });
+    expect(
+      deliveredBoxes.every((box) => box.status === BoxStatus.DELIVERED),
+    ).toBe(true);
 
     await request(baseUrl!)
       .patch(`/api/v1/mover/orders/${orderId}/stage`)
@@ -194,7 +210,7 @@ describe('Full order lifecycle (PostgreSQL e2e)', () => {
       room: 'Kitchen',
       isFragile: true,
       contents: ['Plates', 'Glasses'],
-      status: BoxStatus.PENDING,
+      status: BoxStatus.DELIVERED,
     });
     expect(JSON.stringify(qrScan.body)).not.toContain(qrPayload);
 
@@ -257,9 +273,7 @@ describe('Full order lifecycle (PostgreSQL e2e)', () => {
       .set(bearer(adminToken))
       .expect(200);
     expect(correctedAdminDetails.body.data.stageLogs).toHaveLength(4);
-    expect(
-      correctedAdminDetails.body.data.stageLogs[3],
-    ).toMatchObject({
+    expect(correctedAdminDetails.body.data.stageLogs[3]).toMatchObject({
       previousStage: ExecutionStage.DELIVERED,
       stage: ExecutionStage.PACKING,
       reason: 'Correcting a stage entered incorrectly.',
@@ -282,5 +296,12 @@ describe('Full order lifecycle (PostgreSQL e2e)', () => {
       executionStage: ExecutionStage.PACKING,
       _count: { boxes: 2, stageLogs: 4 },
     });
+    const correctedBoxes = await prisma.orderBox.findMany({
+      where: { orderId },
+      select: { status: true },
+    });
+    expect(correctedBoxes.every((box) => box.status === BoxStatus.PACKED)).toBe(
+      true,
+    );
   }, 60_000);
 });

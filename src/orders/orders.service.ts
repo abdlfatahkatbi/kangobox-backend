@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  BoxStatus,
   MoverDecision,
   Prisma,
   UserRole,
@@ -28,7 +29,6 @@ const moverOrderSelect = {
   dropoffFloor: true,
   roomsCount: true,
   boxesCount: true,
-  rentalDuration: true,
   pickupScheduledAt: true,
   scheduledAt: true,
   moverDecision: true,
@@ -133,18 +133,21 @@ const orderDetailsWithStageHistoryInclude = {
   },
 } satisfies Prisma.OrderInclude;
 
+const boxStatusByExecutionStage: Record<ExecutionStage, BoxStatus> = {
+  [ExecutionStage.NOT_STARTED]: BoxStatus.PENDING,
+  [ExecutionStage.PACKING]: BoxStatus.PACKED,
+  [ExecutionStage.ON_THE_WAY]: BoxStatus.IN_TRANSIT,
+  [ExecutionStage.DELIVERED]: BoxStatus.DELIVERED,
+};
+
 @Injectable()
 export class OrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listOrders(query: QueryOrdersDto) {
     const where: Prisma.OrderWhereInput = {
-      ...(query.moverDecision
-        ? { moverDecision: query.moverDecision }
-        : {}),
-      ...(query.executionStage
-        ? { executionStage: query.executionStage }
-        : {}),
+      ...(query.moverDecision ? { moverDecision: query.moverDecision } : {}),
+      ...(query.executionStage ? { executionStage: query.executionStage } : {}),
       ...(query.orderNumber
         ? { orderNumber: { contains: query.orderNumber, mode: 'insensitive' } }
         : {}),
@@ -292,6 +295,10 @@ export class OrdersService {
           changedBy: adminId,
         },
       });
+      await transaction.orderBox.updateMany({
+        where: { orderId },
+        data: { status: boxStatusByExecutionStage[dto.stage] },
+      });
 
       return transaction.order.findUniqueOrThrow({
         where: { id: orderId },
@@ -386,9 +393,7 @@ export class OrdersService {
         data: {
           moverDecision: dto.decision,
           rejectionReason:
-            dto.decision === MoverDecision.REJECTED
-              ? rejectionReason
-              : null,
+            dto.decision === MoverDecision.REJECTED ? rejectionReason : null,
         },
       });
 
@@ -427,13 +432,12 @@ export class OrdersService {
         throw new NotFoundException('Accepted assigned order not found');
       }
 
-      const allowedNextStages: Partial<
-        Record<ExecutionStage, ExecutionStage>
-      > = {
-        [ExecutionStage.NOT_STARTED]: ExecutionStage.PACKING,
-        [ExecutionStage.PACKING]: ExecutionStage.ON_THE_WAY,
-        [ExecutionStage.ON_THE_WAY]: ExecutionStage.DELIVERED,
-      };
+      const allowedNextStages: Partial<Record<ExecutionStage, ExecutionStage>> =
+        {
+          [ExecutionStage.NOT_STARTED]: ExecutionStage.PACKING,
+          [ExecutionStage.PACKING]: ExecutionStage.ON_THE_WAY,
+          [ExecutionStage.ON_THE_WAY]: ExecutionStage.DELIVERED,
+        };
 
       if (allowedNextStages[order.executionStage] !== nextStage) {
         throw new ConflictException(
@@ -464,6 +468,10 @@ export class OrdersService {
           stage: nextStage,
           changedBy: moverId,
         },
+      });
+      await transaction.orderBox.updateMany({
+        where: { orderId },
+        data: { status: boxStatusByExecutionStage[nextStage] },
       });
 
       return transaction.order.findUniqueOrThrow({

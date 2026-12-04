@@ -106,11 +106,11 @@ export class BoxesController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.ADMIN, UserRole.MOVER)
+  @Roles(UserRole.ADMIN, UserRole.MOVER, UserRole.CUSTOMER)
   @ApiOperation({
     summary: 'Update editable box information',
     description:
-      'Movers can update only boxes in their assigned orders. Protected identifiers and status cannot be edited.',
+      'Customers can update boxes on their own orders; movers can update assigned orders. Protected identifiers and status cannot be edited.',
   })
   @ApiForbiddenResponse({
     description: 'The box is not assigned to this mover.',

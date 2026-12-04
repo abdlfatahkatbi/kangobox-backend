@@ -47,7 +47,6 @@ describe('BookingsService', () => {
     dropoffFloor: null,
     roomsCount: null,
     boxesCount: 3,
-    rentalDuration: null,
     pickupScheduledAt: null,
     scheduledAt: new Date('2026-12-12T08:00:00.000Z'),
     moverDecision: MoverDecision.PENDING,
@@ -96,6 +95,7 @@ describe('BookingsService', () => {
     pickupAddress: '12 Example Street',
     dropoffAddress: '34 Sample Avenue',
     boxesCount: 3,
+    pickupScheduledAt: '2026-12-11T08:00:00.000Z',
     scheduledAt: '2026-12-12T08:00:00.000Z',
     services: [{ serviceId, quantity: 2 }],
   };
@@ -143,6 +143,7 @@ describe('BookingsService', () => {
           boxRentalPrice: estimate.boxRentalPrice,
           servicesTotal: estimate.servicesTotal,
           estimatedTotal: estimate.estimatedTotal,
+          pickupScheduledAt: new Date(bookingDto.pickupScheduledAt!),
           scheduledAt: new Date(bookingDto.scheduledAt),
         }),
         select: { id: true },

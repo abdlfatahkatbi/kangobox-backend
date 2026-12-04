@@ -97,7 +97,7 @@ export class BoxesService {
   }
 
   async update(id: string, dto: UpdateBoxDto, user: AuthenticatedUser) {
-    this.assertManagementRole(user);
+    this.assertCanEditBox(user);
     await this.findAccessibleBox(id, user);
 
     const data: Prisma.OrderBoxUpdateInput = {};
@@ -222,10 +222,14 @@ export class BoxesService {
     throw new ForbiddenException('You are not authorized to access this box.');
   }
 
-  private assertManagementRole(user: AuthenticatedUser) {
-    if (user.role !== UserRole.ADMIN && user.role !== UserRole.MOVER) {
+  private assertCanEditBox(user: AuthenticatedUser) {
+    if (
+      user.role !== UserRole.ADMIN &&
+      user.role !== UserRole.MOVER &&
+      user.role !== UserRole.CUSTOMER
+    ) {
       throw new ForbiddenException(
-        'Only ADMIN or an assigned MOVER can manage box information.',
+        'Only an ADMIN, assigned MOVER, or owning CUSTOMER can edit box information.',
       );
     }
   }

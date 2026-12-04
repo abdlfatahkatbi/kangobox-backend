@@ -1,6 +1,6 @@
 # Kan Go Box Backend — Implementation Status
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 
 This document separates verified implementation from planned or proposed work. Treat the Prisma schema and source code as authoritative where documentation differs.
 
@@ -13,6 +13,7 @@ This document separates verified implementation from planned or proposed work. T
 - Authentication support entities exist: `UserSession` and `PasswordResetToken`.
 - The implemented enums are `UserRole`, `MoverDecision`, `ExecutionStage`, and `BoxStatus`.
 - `PricingConfig` stores the box rental price used by the pricing service.
+- The estimate formula is `boxRentalPrice * boxesCount + sum(service.price * quantity)`; rental duration is stored but not priced.
 - Seed data creates one `ADMIN`, one `MOVER`, one `CUSTOMER`, and four initial services.
 - Prisma migrations exist for the database history.
 
@@ -44,13 +45,16 @@ This document separates verified implementation from planned or proposed work. T
 - Admin-only mover creation with a bcrypt-hashed initial password
 - Admin mover listing with optional active/inactive filtering
 - Admin mover activation and deactivation
-- Safe mover response fields; password hashes and sessions are excluded
+- Admin-only admin account creation, listing, activation, and deactivation
+- Administrators cannot deactivate their own account
+- Safe admin and mover response fields; password hashes and sessions are excluded
 - Focused unit tests for creation, duplicate email, filtering, and status changes
 
 ### Services, pricing, and administrative orders
 
 - Service catalog management and admin pricing configuration are implemented.
 - `PricingService` calculates estimates from box rental pricing and active service catalog prices.
+- Estimates use database prices only and include box rental plus selected services; no client-supplied prices are accepted.
 - Admin order listing supports pagination and decision, execution-stage, and order-number filters.
 - Admin order details include safe customer/mover details, selected services, box summaries, and relation counts.
 - Admin order details include chronological stage history with previous/new stage, override reason when present, and safe actor name/role fields.
@@ -68,25 +72,25 @@ This document separates verified implementation from planned or proposed work. T
 - The assigned mover can advance an accepted order through the next execution stage only.
 - Stage updates and `OrderStageLog` records are committed atomically, with concurrent updates rejected.
 - Admins can correct an accepted order to a different stage with a required reason; previous stage, target stage, reason, actor, and timestamp are recorded atomically.
+- Every mover transition and admin correction synchronizes all order-box statuses atomically with the execution stage.
 
 ### Public order tracking
 
 - Customers can look up an order without authentication using its high-entropy order number.
 - The response exposes only the order number, mover decision status, and current execution stage.
 - Unknown order numbers return `404`; contact details, addresses, box data, and internal IDs are excluded.
-- REST polling is the approved update strategy; clients poll every 15 seconds while an order is non-terminal and stop after rejection or delivery.
+- The project plan proposes WebSockets and lists REST polling as an alternative requiring approval; tracking transport is outside this workstream.
 
 ### Boxes integration and lifecycle verification
 
 - Authenticated users can list and read only boxes visible through their role and order ownership.
-- Admins and assigned movers can update editable box details; status and identifiers are protected.
+- Admins, assigned movers, and owning customers can update editable box details; customers can complete box details after booking. Status and identifiers are protected.
 - Authenticated QR lookup returns safe box fields only; a QR payload alone does not grant access.
 - The full lifecycle E2E test covers real PostgreSQL migrations, booking, mover decisions and stages, admin stage correction, box QR scanning, and public tracking.
 
 ## Not Yet Implemented or Not Verified
 
-- SMTP delivery and password reset were verified end to end with the user's Gmail configuration; keep provider credentials only in the local `.env`.
-- Unauthenticated public QR lookup is not implemented; it requires an explicitly approved public response allowlist.
+- WebSockets remain a proposed tracking transport; the project plan treats REST polling as an alternative that requires approval.
 
 ## Ownership Split
 
@@ -112,15 +116,9 @@ This document separates verified implementation from planned or proposed work. T
 - Mover stage transitions and audited admin corrections
 - Administrative assignment and mover isolation
 
-## Open Decisions
+## Booking Contract Decisions
 
-These decisions remain required before the final implementation contract can be considered complete:
-
-1. Exact booking pricing formula and rounding policy.
-2. Separate pickup date or a single schedule date.
-3. When box details are collected.
-4. Whether unauthenticated public QR lookup is needed and its response allowlist.
-
-## Recommended Next Slice
-
-Coordinate with Workstream 1 on the remaining pricing, scheduling, and box-detail decisions. Do not add a separate order-creation path.
+- Booking creation requires an authenticated `CUSTOMER`; the estimate endpoint is public.
+- `pickupScheduledAt` is the empty-box pickup time, while `scheduledAt` is the move time.
+- Box details are completed after booking by the owning customer.
+- QR lookup requires authentication and verifies ownership or mover assignment.

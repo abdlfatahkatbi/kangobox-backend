@@ -22,7 +22,6 @@ const bookingSelect = {
   dropoffFloor: true,
   roomsCount: true,
   boxesCount: true,
-  rentalDuration: true,
   pickupScheduledAt: true,
   scheduledAt: true,
   moverDecision: true,
@@ -102,7 +101,6 @@ export class BookingsService {
               dropoffFloor: dto.dropoffFloor,
               roomsCount: dto.roomsCount,
               boxesCount: dto.boxesCount,
-              rentalDuration: dto.rentalDuration,
               pickupScheduledAt: dto.pickupScheduledAt
                 ? new Date(dto.pickupScheduledAt)
                 : null,
@@ -157,7 +155,6 @@ export class BookingsService {
           pickupFloor: order.pickupFloor,
           dropoffFloor: order.dropoffFloor,
           roomsCount: order.roomsCount,
-          rentalDuration: order.rentalDuration,
           pickupScheduledAt: order.pickupScheduledAt,
           scheduledAt: order.scheduledAt,
         },
