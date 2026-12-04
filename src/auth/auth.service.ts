@@ -17,6 +17,7 @@ import { PasswordResetEmailService } from '../email/password-reset-email.service
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { getRequiredSecret } from './get-required-secret';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtPayload } from './strategies/jwt.strategy';
@@ -126,10 +127,10 @@ export class AuthService {
    * Revokes ALL user sessions immediately if token reuse is detected.
    */
   async refreshTokens(refreshToken: string, meta: SessionMeta) {
-    const refreshSecret =
-      this.configService.get<string>('JWT_REFRESH_SECRET') ||
-      'kangobox-refresh-secret';
-
+    const refreshSecret = getRequiredSecret(
+      this.configService,
+      'JWT_REFRESH_SECRET',
+    );
     let payload: JwtPayload;
     try {
       payload = await this.jwtService.verifyAsync<JwtPayload>(refreshToken, {
@@ -324,8 +325,7 @@ export class AuthService {
     ]);
 
     const frontendUrl = (
-      this.configService.get<string>('FRONTEND_URL') ||
-      'http://localhost:5173'
+      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:5173'
     ).replace(/\/+$/, '');
     const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
     try {
@@ -453,8 +453,7 @@ export class AuthService {
   ) {
     const payload: JwtPayload = { sub: userId, sid: sessionId, email, role };
 
-    const accessSecret =
-      this.configService.get<string>('JWT_SECRET') || 'kangobox-secret';
+    const accessSecret = getRequiredSecret(this.configService, 'JWT_SECRET');
     const accessExpiresIn =
       this.configService.get<string>('JWT_EXPIRES_IN') || '15m';
 
