@@ -10,7 +10,13 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -33,14 +39,31 @@ export class AdminsController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create an admin account' })
+  @ApiOperation({
+    summary: 'Create an admin account',
+    description:
+      'ADMIN only. Creates an additional admin account with the supplied initial password. The response does not include the password hash or session tokens.',
+  })
+  @ApiBody({
+    type: CreateAdminDto,
+    schema: {
+      example: {
+        fullName: 'Sara Admin',
+        email: 'sara@example.com',
+        phone: '+963912345679',
+        password: 'StrongPass1!',
+      },
+    },
+  })
   createAdmin(@Body() dto: CreateAdminDto) {
     return this.usersService.createAdmin(dto);
   }
 
   @Get()
   @ApiOperation({
-    summary: 'List admin accounts, optionally filtered by status',
+    summary: 'List admin accounts',
+    description:
+      'ADMIN only. Omit isActive to list all accounts, or use true/false to filter by status. Password hashes and session data are not returned.',
   })
   listAdmins(@Query('isActive') isActive?: string) {
     if (isActive === undefined) {
@@ -55,7 +78,23 @@ export class AdminsController {
   }
 
   @Patch(':id/status')
-  @ApiOperation({ summary: 'Activate or deactivate an admin account' })
+  @ApiOperation({
+    summary: 'Activate or deactivate another admin account',
+    description:
+      'ADMIN only. Send isActive=true to activate or false to deactivate the account. An admin cannot deactivate their own account.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Admin account UUID returned by GET /admin/admins.',
+    example: '9b03a836-8d75-4bbc-8ac7-8cb638e3c04b',
+  })
+  @ApiBody({
+    type: SetMoverStatusDto,
+    examples: {
+      deactivate: { summary: 'Deactivate account', value: { isActive: false } },
+      activate: { summary: 'Activate account', value: { isActive: true } },
+    },
+  })
   setAdminActiveStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SetMoverStatusDto,

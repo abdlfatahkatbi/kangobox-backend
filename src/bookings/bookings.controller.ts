@@ -14,6 +14,7 @@ import { UserRole } from '@prisma/client';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
   ApiOkResponse,
   ApiOperation,
   ApiResponse,
@@ -40,47 +41,63 @@ export class BookingsController {
   @Post('estimate')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Estimate booking cost without authentication',
+    summary: 'Estimate booking cost',
     description:
-      'Public endpoint. Calculates an estimate using current database prices and does not create or modify records.',
+      'Public endpoint; authentication is not required. Calculates the current box rental price × boxesCount plus each active service price × quantity. Prices are read from the database, and no records are created. To include a service, first copy its ID from GET /services.',
+  })
+  @ApiBody({
+    type: EstimateBookingDto,
+    schema: {
+      example: {
+        boxesCount: 3,
+        services: [],
+      },
+    },
   })
   @ApiOkResponse({
-    description: 'Estimated booking costs.',
+    description: 'The response uses the standard success/message/data envelope.',
     schema: {
       type: 'object',
       properties: {
-        boxRentalPrice: { type: 'string', example: '10.00' },
-        boxesCost: { type: 'string', example: '50.00' },
-        servicesTotal: { type: 'string', example: '25.00' },
-        estimatedTotal: { type: 'string', example: '75.00' },
-        services: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              serviceId: { type: 'string', format: 'uuid' },
-              serviceName: { type: 'string', example: 'Packing Service' },
-              quantity: { type: 'integer', example: 2 },
-              unitPrice: { type: 'string', example: '12.50' },
-              total: { type: 'string', example: '25.00' },
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Request completed successfully' },
+        data: {
+          type: 'object',
+          properties: {
+            boxRentalPrice: { type: 'string', example: '10.00' },
+            boxesCost: { type: 'string', example: '30.00' },
+            servicesTotal: { type: 'string', example: '0.00' },
+            estimatedTotal: { type: 'string', example: '30.00' },
+            services: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  serviceId: { type: 'string', format: 'uuid' },
+                  serviceName: { type: 'string', example: 'Packing Service' },
+                  quantity: { type: 'integer', example: 2 },
+                  unitPrice: { type: 'string', example: '12.50' },
+                  total: { type: 'string', example: '25.00' },
+                },
+                required: [
+                  'serviceId',
+                  'serviceName',
+                  'quantity',
+                  'unitPrice',
+                  'total',
+                ],
+              },
             },
-            required: [
-              'serviceId',
-              'serviceName',
-              'quantity',
-              'unitPrice',
-              'total',
-            ],
           },
+          required: [
+            'boxRentalPrice',
+            'boxesCost',
+            'servicesTotal',
+            'estimatedTotal',
+            'services',
+          ],
         },
       },
-      required: [
-        'boxRentalPrice',
-        'boxesCost',
-        'servicesTotal',
-        'estimatedTotal',
-        'services',
-      ],
     },
   })
   @ApiBadRequestResponse({ description: 'The estimate request is invalid.' })
@@ -96,7 +113,29 @@ export class BookingsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CUSTOMER)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create a booking for the authenticated customer' })
+  @ApiOperation({
+    summary: 'Create a booking for the authenticated customer',
+    description:
+      'Authorize with the accessToken of a CUSTOMER account. Creates the order, selected services with their prices at booking time, and boxes in one transaction. scheduledAt is the moving appointment; pickupScheduledAt is the optional empty-box pickup appointment. Save the orderNumber from the response for tracking. Use service IDs from GET /services.',
+  })
+  @ApiBody({
+    type: CreateBookingDto,
+    schema: {
+      example: {
+        customerName: 'Ahmad Al-Ali',
+        customerPhone: '+963912345678',
+        pickupAddress: '12 Example Street',
+        dropoffAddress: '34 Sample Avenue',
+        pickupFloor: 2,
+        dropoffFloor: 0,
+        roomsCount: 2,
+        boxesCount: 3,
+        pickupScheduledAt: '2030-06-14T08:00:00.000Z',
+        scheduledAt: '2030-06-15T08:00:00.000Z',
+        services: [],
+      },
+    },
+  })
   create(
     @Body() dto: CreateBookingDto,
     @CurrentUser() user: AuthenticatedUser,

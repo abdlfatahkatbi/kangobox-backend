@@ -11,7 +11,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -28,13 +35,38 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create a mover account' })
+  @ApiOperation({
+    summary: 'Create a mover account',
+    description:
+      'ADMIN only. Creates an active mover account with an initial password. Copy the mover ID from the response to assign the mover to an order. The password hash is never returned.',
+  })
+  @ApiBody({
+    type: CreateMoverDto,
+    schema: {
+      example: {
+        fullName: 'Khaled Al-Shami',
+        email: 'mover@example.com',
+        phone: '+963955112233',
+        password: 'MoverPass1!',
+      },
+    },
+  })
   createMover(@Body() dto: CreateMoverDto) {
     return this.usersService.createMover(dto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'List mover accounts, optionally filtered by status' })
+  @ApiOperation({
+    summary: 'List mover accounts',
+    description:
+      'ADMIN only. Omit isActive to list all movers, or use true/false to filter by status. Use the ID of an active mover when assigning an order.',
+  })
+  @ApiQuery({
+    name: 'isActive',
+    required: false,
+    enum: ['true', 'false'],
+    description: 'Optionally filter movers by account status.',
+  })
   listMovers(@Query('isActive') isActive?: string) {
     if (isActive === undefined) {
       return this.usersService.listMovers();
@@ -48,7 +80,23 @@ export class UsersController {
   }
 
   @Patch(':id/status')
-  @ApiOperation({ summary: 'Activate or deactivate a mover account' })
+  @ApiOperation({
+    summary: 'Activate or deactivate a mover account',
+    description:
+      'ADMIN only. Send isActive=true to activate or false to deactivate the account.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mover account UUID returned by GET /admin/movers.',
+    example: '9b03a836-8d75-4bbc-8ac7-8cb638e3c04b',
+  })
+  @ApiBody({
+    type: SetMoverStatusDto,
+    examples: {
+      deactivate: { summary: 'Deactivate mover', value: { isActive: false } },
+      activate: { summary: 'Activate mover', value: { isActive: true } },
+    },
+  })
   setMoverActiveStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SetMoverStatusDto,

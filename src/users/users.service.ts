@@ -89,6 +89,17 @@ export class UsersService {
     });
   }
 
+  listCustomers(isActive?: boolean) {
+    return this.prisma.user.findMany({
+      where: {
+        role: UserRole.CUSTOMER,
+        ...(isActive === undefined ? {} : { isActive }),
+      },
+      select: safeUserSelect,
+      orderBy: { fullName: 'asc' },
+    });
+  }
+
   listAdmins(isActive?: boolean) {
     return this.prisma.user.findMany({
       where: {

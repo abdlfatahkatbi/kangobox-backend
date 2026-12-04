@@ -12,7 +12,13 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -44,7 +50,22 @@ export class AuthController {
   /** Registers a new CUSTOMER account and starts an initial device session. */
   @Post('register')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
-  @ApiOperation({ summary: 'Register a new CUSTOMER account' })
+  @ApiOperation({
+    summary: 'Register a customer account',
+    description:
+      'Creates a CUSTOMER account and starts its first session. Copy the accessToken from the response into Authorize to use protected customer endpoints.',
+  })
+  @ApiBody({
+    type: RegisterDto,
+    schema: {
+      example: {
+        fullName: 'Ahmad Al-Ali',
+        email: 'ahmad@example.com',
+        phone: '+963912345678',
+        password: 'StrongPass1!',
+      },
+    },
+  })
   register(@Body() dto: RegisterDto, @Req() req: Request) {
     return this.authService.register(dto, this.extractMeta(req));
   }
@@ -53,7 +74,20 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60000 } })
-  @ApiOperation({ summary: 'Login and start a new device session' })
+  @ApiOperation({
+    summary: 'Sign in and start a session',
+    description:
+      'Signs in an ADMIN, MOVER, or CUSTOMER account. Copy the accessToken from the response into Authorize. Use the refreshToken only with /auth/refresh. Seed accounts are for local development and must not be used in production.',
+  })
+  @ApiBody({
+    type: LoginDto,
+    schema: {
+      example: {
+        email: 'customer@example.com',
+        password: 'YourPassword1!',
+      },
+    },
+  })
   login(@Body() dto: LoginDto, @Req() req: Request) {
     return this.authService.login(dto, this.extractMeta(req));
   }
@@ -62,7 +96,19 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60000 } })
-  @ApiOperation({ summary: 'Rotate refresh token and issue a new token pair' })
+  @ApiOperation({
+    summary: 'Refresh session tokens',
+    description:
+      'Revokes the submitted refreshToken and returns a new accessToken and refreshToken. Use the latest refreshToken only once.',
+  })
+  @ApiBody({
+    type: RefreshTokenDto,
+    schema: {
+      example: {
+        refreshToken: 'PASTE_REFRESH_TOKEN_FROM_LOGIN_RESPONSE',
+      },
+    },
+  })
   refresh(@Body() dto: RefreshTokenDto, @Req() req: Request) {
     return this.authService.refreshTokens(
       dto.refreshToken,
@@ -74,7 +120,15 @@ export class AuthController {
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 3, ttl: 60000 } })
-  @ApiOperation({ summary: 'Request a single-use password reset token' })
+  @ApiOperation({
+    summary: 'Request a password reset email',
+    description:
+      'Sends a single-use reset link if the email belongs to an account. The response is intentionally generic so it does not reveal whether the account exists.',
+  })
+  @ApiBody({
+    type: ForgotPasswordDto,
+    schema: { example: { email: 'customer@example.com' } },
+  })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
   }
@@ -83,7 +137,20 @@ export class AuthController {
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 3, ttl: 60000 } })
-  @ApiOperation({ summary: 'Reset password using a valid reset token' })
+  @ApiOperation({
+    summary: 'Set a new password with a reset token',
+    description:
+      'Submit the token from the reset link before it expires. All active sessions are revoked when the password is reset.',
+  })
+  @ApiBody({
+    type: ResetPasswordDto,
+    schema: {
+      example: {
+        token: 'PASTE_TOKEN_FROM_PASSWORD_RESET_EMAIL',
+        newPassword: 'NewStrongPass1!',
+      },
+    },
+  })
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
   }
@@ -93,7 +160,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Logout from the current device only' })
+  @ApiOperation({
+    summary: 'Sign out this device',
+    description:
+      'Revokes only the session associated with the accessToken used for this request.',
+  })
   logout(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.logout(user.id, user.sessionId);
   }
@@ -103,7 +174,10 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Logout from ALL devices immediately' })
+  @ApiOperation({
+    summary: 'Sign out all devices',
+    description: 'Revokes all active sessions for the account, including the current session.',
+  })
   logoutAll(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.logoutAll(user.id);
   }
@@ -112,7 +186,11 @@ export class AuthController {
   @Get('sessions')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List all active device sessions' })
+  @ApiOperation({
+    summary: 'List active device sessions',
+    description:
+      'Returns safe information about the account sessions. Secret token values are never returned.',
+  })
   listSessions(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.listSessions(user.id, user.sessionId);
   }
@@ -121,7 +199,16 @@ export class AuthController {
   @Delete('sessions/:sessionId')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Revoke a specific device session by ID' })
+  @ApiOperation({
+    summary: 'Revoke a device session',
+    description:
+      'Revokes the session identified by sessionId if it belongs to the authenticated account.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Session UUID returned by GET /auth/sessions.',
+    example: '9b03a836-8d75-4bbc-8ac7-8cb638e3c04b',
+  })
   revokeSession(
     @CurrentUser() user: AuthenticatedUser,
     @Param('sessionId', ParseUUIDPipe) sessionId: string,
@@ -134,7 +221,20 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
-  @ApiOperation({ summary: 'Change password and revoke all sessions' })
+  @ApiOperation({
+    summary: 'Change password',
+    description:
+      'Requires the current password and a strong new password. All sessions are revoked after the password changes.',
+  })
+  @ApiBody({
+    type: ChangePasswordDto,
+    schema: {
+      example: {
+        currentPassword: 'CurrentPassword1!',
+        newPassword: 'NewStrongPass1!',
+      },
+    },
+  })
   changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangePasswordDto,
@@ -146,7 +246,10 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get authenticated user profile' })
+  @ApiOperation({
+    summary: 'Get the current profile',
+    description: 'Returns the safe profile information for the authenticated account.',
+  })
   getMe(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.getMe(user.id);
   }

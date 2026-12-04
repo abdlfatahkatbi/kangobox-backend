@@ -27,18 +27,26 @@ export class AdminPricingController {
 
   @Get()
   @ApiOperation({
-    summary: 'Get current box rental pricing',
-    description: 'Returns the single pricing configuration. ADMIN access only.',
+    summary: 'Get the current box rental price',
+    description:
+      'ADMIN only. Returns the current fixed rental price per box, used for cost estimates and new bookings.',
   })
   @ApiOkResponse({
-    description: 'Current pricing configuration.',
+    description: 'The response uses the standard success/message/data envelope.',
     schema: {
       type: 'object',
       properties: {
-        id: { type: 'string', example: 'default' },
-        boxRentalPrice: { type: 'string', example: '50.00' },
-        createdAt: { type: 'string', format: 'date-time' },
-        updatedAt: { type: 'string', format: 'date-time' },
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Request completed successfully' },
+        data: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', example: 'default' },
+            boxRentalPrice: { type: 'string', example: '50.00' },
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
+          },
+        },
       },
     },
   })
@@ -51,20 +59,30 @@ export class AdminPricingController {
 
   @Patch()
   @ApiOperation({
-    summary: 'Set or update box rental pricing',
+    summary: 'Set or update the box rental price',
     description:
-      'Creates the fixed default pricing record or updates it. ADMIN access only.',
+      'ADMIN only. Sets the fixed rental price per box. Enter a positive number with no more than two decimal places. Existing order prices are not changed.',
   })
-  @ApiBody({ type: UpdatePricingDto })
+  @ApiBody({
+    type: UpdatePricingDto,
+    schema: { example: { boxRentalPrice: '50.00' } },
+  })
   @ApiOkResponse({
-    description: 'Created or updated pricing configuration.',
+    description: 'The response uses the standard success/message/data envelope.',
     schema: {
       type: 'object',
       properties: {
-        id: { type: 'string', example: 'default' },
-        boxRentalPrice: { type: 'string', example: '50.00' },
-        createdAt: { type: 'string', format: 'date-time' },
-        updatedAt: { type: 'string', format: 'date-time' },
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Request completed successfully' },
+        data: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', example: 'default' },
+            boxRentalPrice: { type: 'string', example: '50.00' },
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
+          },
+        },
       },
     },
   })
