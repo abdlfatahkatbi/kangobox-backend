@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
@@ -12,15 +13,31 @@ import { createSwaggerDocument } from './swagger/swagger-document';
  * unified response/error formatting, and Swagger API docs.
  */
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // Set secure HTTP headers (XSS, clickjacking, MIME sniffing protection)
   app.use(helmet());
 
   app.setGlobalPrefix('api/v1');
 
+  // Behind ngrok or any reverse proxy the real client address arrives in
+  // X-Forwarded-For. Without this Express keeps the proxy address, so every
+  // caller would be counted as one IP and share a single rate-limit bucket.
+  app.set('trust proxy', 1);
+
+  // Comma-separated list so the API stays reachable from the dev server and
+  // from a tunnelled origin at the same time.
+  const allowedOrigins = (
+    process.env.ALLOWED_ORIGINS ??
+    process.env.FRONTEND_URL ??
+    'http://localhost:5173'
+  )
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+
   app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: allowedOrigins,
     credentials: true,
   });
 
