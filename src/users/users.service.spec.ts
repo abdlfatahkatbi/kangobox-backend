@@ -18,6 +18,7 @@ describe('UsersService', () => {
     user: {
       create: jest.fn(),
       findMany: jest.fn(),
+      groupBy: jest.fn(),
       updateMany: jest.fn(),
       findUniqueOrThrow: jest.fn(),
     },
@@ -156,6 +157,19 @@ describe('UsersService', () => {
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { role: UserRole.MOVER },
+      }),
+    );
+  });
+
+  it('lists only customers and applies the optional active-state filter', async () => {
+    prisma.user.findMany.mockResolvedValue([]);
+
+    await service.listCustomers(false);
+
+    expect(prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { role: UserRole.CUSTOMER, isActive: false },
+        orderBy: { fullName: 'asc' },
       }),
     );
   });

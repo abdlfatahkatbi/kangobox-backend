@@ -13,6 +13,7 @@ import { AllExceptionsFilter } from '../common/filters/http-exception.filter';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { ResponseInterceptor } from '../common/interceptors/response.interceptor';
 import { UsersController } from './users.controller';
+import { CustomersController } from './customers.controller';
 import { AdminsController } from './admins.controller';
 import { UsersService } from './users.service';
 
@@ -23,6 +24,7 @@ describe('UsersController (HTTP)', () => {
     createAdmin: jest.fn(),
     listAdmins: jest.fn(),
     setAdminActiveStatus: jest.fn(),
+    listCustomers: jest.fn(),
     createMover: jest.fn(),
     listMovers: jest.fn(),
     setMoverActiveStatus: jest.fn(),
@@ -30,7 +32,7 @@ describe('UsersController (HTTP)', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [AdminsController, UsersController],
+      controllers: [AdminsController, CustomersController, UsersController],
       providers: [{ provide: UsersService, useValue: usersService }, Reflector],
     })
       .overrideGuard(JwtAuthGuard)
@@ -73,6 +75,17 @@ describe('UsersController (HTTP)', () => {
     app.useGlobalInterceptors(new ResponseInterceptor());
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
+  });
+
+  it('lists customers with a parsed active-state filter', async () => {
+    usersService.listCustomers.mockResolvedValue([]);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/customers?isActive=false')
+      .set('Authorization', 'Bearer admin-token')
+      .expect(200);
+
+    expect(usersService.listCustomers).toHaveBeenCalledWith(false);
   });
 
   it('creates an admin through the admin-only HTTP route', async () => {

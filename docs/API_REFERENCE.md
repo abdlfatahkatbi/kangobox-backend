@@ -40,8 +40,17 @@ These administrative routes require a valid bearer JWT and the `ADMIN` role.
 | POST   | `/admin/movers`            | ADMIN  | Create a mover with an admin-provided initial password                            |
 | GET    | `/admin/movers`            | ADMIN  | List movers; optionally filter with `?isActive=true` or `?isActive=false`         |
 | PATCH  | `/admin/movers/:id/status` | ADMIN  | Activate or deactivate a mover                                                    |
+| GET    | `/admin/customers`         | ADMIN  | List customers with safe profile fields; optionally filter by active status       |
 
 Admin and mover responses exclude password hashes and session data. New account passwords must meet the same minimum strength rules as customer registration. Administrators cannot deactivate their own account.
+
+## Implemented Admin Dashboard API
+
+| Method | Endpoint           | Access | Description                                                                                                             |
+| ------ | ------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/admin/dashboard` | ADMIN  | Return total orders, counts by decision, accepted-order execution stages, and active/inactive customer and mover counts |
+
+The endpoint returns the pre-aggregated counts needed by the dashboard home page. Use `/admin/movers` for employee details and `/admin/customers` for customer details.
 
 ## Implemented Public APIs
 

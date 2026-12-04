@@ -46,6 +46,8 @@ This document separates verified implementation from planned or proposed work. T
 - Admin mover listing with optional active/inactive filtering
 - Admin mover activation and deactivation
 - Admin-only admin account creation, listing, activation, and deactivation
+- Admin-only customer listing with safe profile fields and optional status filtering
+- Admin dashboard summary with order decision/stage counts and active/inactive customer and mover counts
 - Administrators cannot deactivate their own account
 - Safe admin and mover response fields; password hashes and sessions are excluded
 - Focused unit tests for creation, duplicate email, filtering, and status changes

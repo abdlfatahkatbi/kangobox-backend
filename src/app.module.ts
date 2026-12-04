@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { BoxesModule } from './boxes/boxes.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PricingModule } from './pricing/pricing.module.js';
@@ -26,6 +27,7 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     BookingsModule,
     BoxesModule,
+    DashboardModule,
     OrdersModule,
     PricingModule,
     ServicesModule,

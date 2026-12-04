@@ -16,6 +16,7 @@ import {
   ApiBody,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -60,6 +61,12 @@ export class UsersController {
     description:
       'ADMIN only. Omit isActive to list all movers, or use true/false to filter by status. Use the ID of an active mover when assigning an order.',
   })
+  @ApiQuery({
+    name: 'isActive',
+    required: false,
+    enum: ['true', 'false'],
+    description: 'Optionally filter movers by account status.',
+  })
   listMovers(@Query('isActive') isActive?: string) {
     if (isActive === undefined) {
       return this.usersService.listMovers();
@@ -75,7 +82,8 @@ export class UsersController {
   @Patch(':id/status')
   @ApiOperation({
     summary: 'Activate or deactivate a mover account',
-    description: 'ADMIN only. Send isActive=true to activate or false to deactivate the account.',
+    description:
+      'ADMIN only. Send isActive=true to activate or false to deactivate the account.',
   })
   @ApiParam({
     name: 'id',
