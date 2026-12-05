@@ -1,0 +1,25 @@
+# 09 — Performance Optimization
+
+## Already implemented in the code
+| Technique | Where |
+|---|---|
+| Pagination with a hard limit (`limit ≤ 100`) on bookings, boxes, services, admin orders, mover orders | DTOs + services |
+| `select` of only needed fields (no over-fetching) | `bookingSelect`, `moverOrderSelect`, `publicBoxSelect` |
+| Parallel queries (`Promise.all`) and batched count+find (`$transaction([...])`) | orders, boxes, dashboard |
+| Database aggregation (`groupBy`) for dashboards instead of loading rows | `DashboardService` |
+| Bulk inserts (`createMany`) for services and boxes in a booking | `BookingsService` |
+| One transaction per booking: fewer round trips, consistent data | `BookingsService.create` |
+| QR image generated once, then stored and re-used | `BoxesService.getQrCode` |
+| Image size limit (5 MB) and type check before upload | `StorageService` |
+| Throttling on auth routes (protects bcrypt CPU cost) | `@Throttle` |
+| Conditional `updateMany` instead of read-lock-write for state changes | orders |
+
+## Recommended improvements
+1. **Indexes** (see Database Design): `Order(customerId, createdAt)`, `Order(moverId, moverDecision)`, `Order(executionStage)`, `OrderBox(orderId)`, `OrderBox(status)`, `UserSession(userId, revokedAt)`.
+2. **Session lookup on every request**: `JwtStrategy` queries `UserSession` each time. Cache the result for 30–60 s (in-memory or Redis) and delete it on revoke.
+3. **Cache** `GET /services` and the pricing row (they change rarely); invalidate on admin update.
+4. **Paginate** `listMovers / listCustomers / listAdmins` (currently return everything).
+5. **Admin order list** includes customer, mover, services and boxes for each row; return a lighter list and keep the full detail for `GET /admin/orders/:id`.
+6. Add `compression` and `helmet` middleware.
+7. Use `bcrypt` rounds 12 as is, but never inside loops or hot paths.
+8. Measure: enable Prisma query logging in development and check slow queries with `EXPLAIN ANALYZE`.

@@ -1,0 +1,114 @@
+# 05 — Database Design
+
+PostgreSQL + Prisma. > Reconstructed from the application code; confirm names/types against `prisma/schema.prisma` before delivery.
+
+```mermaid
+erDiagram
+  User ||--o{ UserSession : has
+  User ||--o{ PasswordResetToken : has
+  User ||--o{ Order : "places (customer)"
+  User ||--o{ Order : "fulfils (mover)"
+  User ||--o{ OrderStageLog : "changes (actor)"
+  Order ||--o{ OrderService : contains
+  Service ||--o{ OrderService : "priced in"
+  Order ||--o{ OrderBox : contains
+  Order ||--o{ OrderStageLog : "history"
+  PricingConfig {
+    string id PK "default"
+    decimal boxRentalPrice
+  }
+  User {
+    uuid id PK
+    string fullName
+    string email UK
+    string phone
+    string passwordHash
+    enum role "CUSTOMER|MOVER|ADMIN"
+    bool isActive
+  }
+  UserSession {
+    uuid id PK
+    uuid userId FK
+    string refreshTokenHash
+    string userAgent
+    string ipAddress
+    datetime expiresAt
+    datetime revokedAt
+  }
+  PasswordResetToken {
+    uuid id PK
+    uuid userId FK
+    string tokenHash UK
+    datetime expiresAt
+    datetime usedAt
+  }
+  Service {
+    uuid id PK
+    string name
+    string description
+    string thumbnailUrl
+    decimal price
+    string pricingUnit
+    bool isActive
+  }
+  Order {
+    uuid id PK
+    string orderNumber UK
+    uuid customerId FK
+    uuid moverId FK
+    string customerName
+    string customerPhone
+    string pickupAddress
+    string dropoffAddress
+    int pickupFloor
+    int dropoffFloor
+    int roomsCount
+    int boxesCount
+    datetime pickupScheduledAt
+    datetime scheduledAt
+    enum moverDecision "PENDING|ACCEPTED|REJECTED"
+    string rejectionReason
+    enum executionStage "NOT_STARTED|PACKING|ON_THE_WAY|DELIVERED"
+    decimal boxRentalPrice
+    decimal servicesTotal
+    decimal estimatedTotal
+  }
+  OrderService {
+    uuid id PK
+    uuid orderId FK
+    uuid serviceId FK
+    int quantity
+    decimal unitPrice
+  }
+  OrderBox {
+    uuid id PK
+    uuid orderId FK
+    string boxCode UK
+    string qrPayload UK
+    string qrImageUrl
+    string qrImagePublicId
+    string boxName
+    string room
+    bool isFragile
+    string_array contents
+    enum status "PENDING|PACKED|IN_TRANSIT|DELIVERED"
+  }
+  OrderStageLog {
+    uuid id PK
+    uuid orderId FK
+    enum previousStage
+    enum stage
+    string reason
+    uuid changedBy FK
+    datetime changedAt
+  }
+```
+
+## Notes
+- **Price snapshots**: `Order.boxRentalPrice/servicesTotal/estimatedTotal` and `OrderService.unitPrice` freeze prices at booking time.
+- **Single-row config**: `PricingConfig` holds one row with id `default`.
+- **Secrets are hashed**: `passwordHash` (bcrypt), `refreshTokenHash` (bcrypt of SHA-256), `tokenHash` (SHA-256).
+- **Audit**: `OrderStageLog` stores previous/new stage, actor and reason.
+- **Suggested indexes** (add if missing): `Order(customerId, createdAt)`, `Order(moverId, moverDecision)`, `Order(executionStage)`, `OrderBox(orderId)`, `OrderBox(status)`, `OrderStageLog(orderId, changedAt)`, `UserSession(userId, revokedAt)`.
+- Not in the schema by design: elevators, map coordinates.
+
