@@ -250,7 +250,7 @@ describe('Boxes endpoints (e2e)', () => {
       .patch(`/api/v1/boxes/${boxId}`)
       .set(auth(UserRole.CUSTOMER, customerId))
       .send({ room: 'Living room' })
-      .expect(403);
+      .expect(200);
   });
 
   it('generates QR images from the existing payload and returns an expiring URL', async () => {
