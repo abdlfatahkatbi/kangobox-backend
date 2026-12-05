@@ -26,3 +26,8 @@ The project currently runs locally and is not deployed to a server. The steps be
 4. `npm run build`
 5. `npx prisma migrate deploy`
 6. `npm run start:prod`
+
+## Live demo
+
+- API: https://kangobox-backend-production.up.railway.app/api/v1
+- Swagger: https://kangobox-backend-production.up.railway.app/api/docs
