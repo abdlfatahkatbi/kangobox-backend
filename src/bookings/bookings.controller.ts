@@ -15,8 +15,10 @@ import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -158,6 +160,79 @@ export class BookingsController {
     @Query() query: QueryBookingsDto,
   ) {
     return this.bookingsService.listMine(user.id, query);
+  }
+
+  @Get(':orderNumber/tracking')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CUSTOMER)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Live tracking snapshot of a booking',
+    description:
+      'Authorize with the accessToken of the CUSTOMER who owns the booking (404 otherwise). Returns the pickup and dropoff coordinates and, only while executionStage is ON_THE_WAY, the latest mover position (moverLocation is null otherwise). Call it once to draw the map, then receive live updates over WebSocket: connect to namespace /tracking with auth { token: accessToken }, emit "subscribe" with { orderNumber } and listen to the "location" and "stage" events. If WebSocket is unavailable, poll this endpoint every 5 seconds while ON_THE_WAY.',
+  })
+  @ApiParam({
+    name: 'orderNumber',
+    description: 'Order number returned by POST /bookings.',
+    example: 'KGB-62C97F1DB3E1C5525F11CE6F6096373F',
+  })
+  @ApiOkResponse({
+    description: 'Tracking snapshot (inside the standard data envelope).',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Request completed successfully' },
+        data: {
+          type: 'object',
+          properties: {
+            orderNumber: {
+              type: 'string',
+              example: 'KGB-62C97F1DB3E1C5525F11CE6F6096373F',
+            },
+            executionStage: { type: 'string', example: 'ON_THE_WAY' },
+            pickup: {
+              nullable: true,
+              type: 'object',
+              properties: {
+                latitude: { type: 'number', example: 36.1955 },
+                longitude: { type: 'number', example: 37.1315 },
+              },
+            },
+            dropoff: {
+              nullable: true,
+              type: 'object',
+              properties: {
+                latitude: { type: 'number', example: 36.2085 },
+                longitude: { type: 'number', example: 37.1475 },
+              },
+            },
+            moverLocation: {
+              nullable: true,
+              type: 'object',
+              properties: {
+                latitude: { type: 'number', example: 36.2 },
+                longitude: { type: 'number', example: 37.14 },
+                updatedAt: {
+                  type: 'string',
+                  format: 'date-time',
+                  example: '2026-12-08T10:00:00.000Z',
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiNotFoundResponse({
+    description: 'Unknown order, or the booking belongs to another customer.',
+  })
+  trackMine(
+    @Param('orderNumber') orderNumber: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.bookingsService.trackMine(orderNumber, user.id);
   }
 
   @Get(':id')

@@ -595,6 +595,118 @@
         ]
       }
     },
+    "/api/v1/bookings/{orderNumber}/tracking": {
+      "get": {
+        "description": "Authorize with the accessToken of the CUSTOMER who owns the booking (404 otherwise). Returns the pickup and dropoff coordinates and, only while executionStage is ON_THE_WAY, the latest mover position (moverLocation is null otherwise). Call it once to draw the map, then receive live updates over WebSocket: connect to namespace /tracking with auth { token: accessToken }, emit \"subscribe\" with { orderNumber } and listen to the \"location\" and \"stage\" events. If WebSocket is unavailable, poll this endpoint every 5 seconds while ON_THE_WAY.",
+        "operationId": "BookingsController_trackMine",
+        "parameters": [
+          {
+            "name": "orderNumber",
+            "required": true,
+            "in": "path",
+            "description": "Order number returned by POST /bookings.",
+            "schema": {
+              "example": "KGB-62C97F1DB3E1C5525F11CE6F6096373F",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tracking snapshot (inside the standard data envelope).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request completed successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "orderNumber": {
+                          "type": "string",
+                          "example": "KGB-62C97F1DB3E1C5525F11CE6F6096373F"
+                        },
+                        "executionStage": {
+                          "type": "string",
+                          "example": "ON_THE_WAY"
+                        },
+                        "pickup": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "latitude": {
+                              "type": "number",
+                              "example": 36.1955
+                            },
+                            "longitude": {
+                              "type": "number",
+                              "example": 37.1315
+                            }
+                          }
+                        },
+                        "dropoff": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "latitude": {
+                              "type": "number",
+                              "example": 36.2085
+                            },
+                            "longitude": {
+                              "type": "number",
+                              "example": 37.1475
+                            }
+                          }
+                        },
+                        "moverLocation": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "latitude": {
+                              "type": "number",
+                              "example": 36.2
+                            },
+                            "longitude": {
+                              "type": "number",
+                              "example": 37.14
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "example": "2026-12-08T10:00:00.000Z"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown order, or the booking belongs to another customer."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Live tracking snapshot of a booking",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
     "/api/v1/bookings/{id}": {
       "get": {
         "description": "Returns 404 when the booking does not exist or belongs to another customer.",
@@ -1698,6 +1810,124 @@
         ]
       }
     },
+    "/api/v1/mover/orders/{id}/location": {
+      "patch": {
+        "description": "Only the mover assigned to the order, and only while the accepted order is ON_THE_WAY (otherwise 409). Stores the latest position and pushes it immediately to customers and admins watching the order over WebSocket (namespace /tracking, event \"location\"). Recommended update rate: one request every 5 seconds while ON_THE_WAY (at most 30 requests per minute are accepted).",
+        "operationId": "MoverOrdersController_updateLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Internal order UUID returned by GET /mover/orders.",
+            "schema": {
+              "example": "838cbdd4-806a-442b-b3e6-fdf02f1d0df1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "latitude": 33.512,
+                  "longitude": 36.277
+                },
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateMoverLocationDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored position (inside the standard data envelope).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request completed successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number",
+                          "example": 33.512
+                        },
+                        "longitude": {
+                          "type": "number",
+                          "example": 36.277
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "example": "2026-12-08T10:00:00.000Z"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The order does not exist or is not assigned to this mover."
+          },
+          "409": {
+            "description": "The order is not ON_THE_WAY (or was not accepted)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report the mover location during the trip",
+        "tags": [
+          "Mover - Orders"
+        ]
+      }
+    },
+    "/api/v1/orders/track/{orderNumber}": {
+      "get": {
+        "description": "Public endpoint; authentication is not required. Use the orderNumber returned by POST /bookings. Returns only the mover decision and execution stage, and does not expose contact details or addresses.",
+        "operationId": "TrackingController_trackOrder",
+        "parameters": [
+          {
+            "name": "orderNumber",
+            "required": true,
+            "in": "path",
+            "description": "Public order number returned by POST /bookings.",
+            "schema": {
+              "example": "KGB-62C97F1DB3E1C5525F11CE6F6096373F",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Order not found."
+          }
+        },
+        "summary": "Track order status",
+        "tags": [
+          "Order Tracking"
+        ]
+      }
+    },
     "/api/v1/services": {
       "get": {
         "description": "Public endpoint that returns active services only. Copy a service ID from the response when requesting an estimate or creating a booking.",
@@ -1927,33 +2157,6 @@
         "summary": "Toggle service availability",
         "tags": [
           "Admin services"
-        ]
-      }
-    },
-    "/api/v1/orders/track/{orderNumber}": {
-      "get": {
-        "description": "Public endpoint; authentication is not required. Use the orderNumber returned by POST /bookings. Returns only the mover decision and execution stage, and does not expose contact details or addresses.",
-        "operationId": "TrackingController_trackOrder",
-        "parameters": [
-          {
-            "name": "orderNumber",
-            "required": true,
-            "in": "path",
-            "description": "Public order number returned by POST /bookings.",
-            "schema": {
-              "example": "KGB-62C97F1DB3E1C5525F11CE6F6096373F",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "Order not found."
-          }
-        },
-        "summary": "Track order status",
-        "tags": [
-          "Order Tracking"
         ]
       }
     },
@@ -2250,7 +2453,7 @@
   },
   "info": {
     "title": "Kan Go Box API",
-    "description": "Kan Go Box API. Start by browsing the services and estimating a booking. For protected endpoints, call POST /api/v1/auth/login and paste the accessToken into the Authorize dialog without adding the word Bearer. Booking requires a CUSTOMER account; admin and mover operations require the corresponding role. Use actual IDs returned by list endpoints instead of the illustrative UUIDs in examples. Example data is for local testing only.",
+    "description": "Kan Go Box API. Start by browsing the services and estimating a booking. For protected endpoints, call POST /api/v1/auth/login and paste the accessToken into the Authorize dialog without adding the word Bearer. Booking requires a CUSTOMER account; admin and mover operations require the corresponding role. Use actual IDs returned by list endpoints instead of the illustrative UUIDs in examples. Example data is for local testing only. Live order tracking: customers read GET /api/v1/bookings/{orderNumber}/tracking once, then receive live mover positions over WebSocket (Socket.IO namespace /tracking, authenticate with auth: { token: accessToken }, emit \"subscribe\" with { orderNumber }, listen to \"location\" and \"stage\"); movers report their position with PATCH /api/v1/mover/orders/{id}/location about every 5 seconds while the order is ON_THE_WAY. See docs/LIVE_TRACKING.md.",
     "version": "1.2",
     "contact": {}
   },
@@ -2470,6 +2673,34 @@
             "maximum": 100,
             "example": 5
           },
+          "pickupLatitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 36.1955,
+            "description": "GPS latitude of the pickup location (-90 to 90). Send it together with pickupLongitude."
+          },
+          "pickupLongitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 37.1315,
+            "description": "GPS longitude of the pickup location (-180 to 180). Send it together with pickupLatitude."
+          },
+          "dropoffLatitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 36.2085,
+            "description": "GPS latitude of the dropoff location (-90 to 90). Send it together with dropoffLongitude."
+          },
+          "dropoffLongitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 37.1475,
+            "description": "GPS longitude of the dropoff location (-180 to 180). Send it together with dropoffLatitude."
+          },
           "pickupScheduledAt": {
             "type": "object",
             "format": "date-time"
@@ -2650,6 +2881,29 @@
         },
         "required": [
           "stage"
+        ]
+      },
+      "UpdateMoverLocationDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 33.512,
+            "description": "Current GPS latitude of the mover."
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 36.277,
+            "description": "Current GPS longitude of the mover."
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
         ]
       },
       "CreateServiceDto": {

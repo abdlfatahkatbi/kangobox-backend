@@ -12,11 +12,13 @@ import {
   ExecutionStage,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { TrackingEvents } from '../tracking/tracking-events';
 import { AssignMoverDto } from './dto/assign-mover.dto';
 import { MoverDecisionDto } from './dto/mover-decision.dto';
 import { QueryMoverOrdersDto } from './dto/query-mover-orders.dto';
 import { QueryOrdersDto } from './dto/query-orders.dto';
 import { UpdateAdminOrderStageDto } from './dto/update-admin-order-stage.dto';
+import { UpdateMoverLocationDto } from './dto/update-mover-location.dto';
 
 const moverOrderSelect = {
   id: true,
@@ -29,6 +31,10 @@ const moverOrderSelect = {
   dropoffFloor: true,
   roomsCount: true,
   boxesCount: true,
+  pickupLatitude: true,
+  pickupLongitude: true,
+  dropoffLatitude: true,
+  dropoffLongitude: true,
   pickupScheduledAt: true,
   scheduledAt: true,
   moverDecision: true,
@@ -142,7 +148,10 @@ const boxStatusByExecutionStage: Record<ExecutionStage, BoxStatus> = {
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly trackingEvents: TrackingEvents,
+  ) {}
 
   async listOrders(query: QueryOrdersDto) {
     const where: Prisma.OrderWhereInput = {
@@ -252,7 +261,7 @@ export class OrdersService {
       );
     }
 
-    return this.prisma.$transaction(async (transaction) => {
+    const updated = await this.prisma.$transaction(async (transaction) => {
       const order = await transaction.order.findFirst({
         where: {
           id: orderId,
@@ -305,6 +314,9 @@ export class OrdersService {
         include: orderDetailsInclude,
       });
     });
+
+    this.publishStage(orderId, updated);
+    return updated;
   }
 
   /**
@@ -418,7 +430,7 @@ export class OrdersService {
     moverId: string,
     nextStage: ExecutionStage,
   ) {
-    return this.prisma.$transaction(async (transaction) => {
+    const updated = await this.prisma.$transaction(async (transaction) => {
       const order = await transaction.order.findFirst({
         where: {
           id: orderId,
@@ -478,6 +490,88 @@ export class OrdersService {
         where: { id: orderId },
         select: moverOrderSelect,
       });
+    });
+
+    this.publishStage(orderId, updated);
+    return updated;
+  }
+
+  /**
+   * Stores the latest GPS position of the assigned mover and pushes it to the
+   * clients watching the order. Allowed only while the accepted order is
+   * ON_THE_WAY.
+   */
+  async updateMoverLocation(
+    orderId: string,
+    moverId: string,
+    dto: UpdateMoverLocationDto,
+  ) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, moverId },
+      select: {
+        id: true,
+        orderNumber: true,
+        moverDecision: true,
+        executionStage: true,
+      },
+    });
+    if (!order) {
+      throw new NotFoundException('Assigned order not found');
+    }
+
+    const notTrackable =
+      'Location can only be updated while the accepted order is ON_THE_WAY';
+    if (
+      order.moverDecision !== MoverDecision.ACCEPTED ||
+      order.executionStage !== ExecutionStage.ON_THE_WAY
+    ) {
+      throw new ConflictException(notTrackable);
+    }
+
+    const updatedAt = new Date();
+    const update = await this.prisma.order.updateMany({
+      where: {
+        id: orderId,
+        moverId,
+        moverDecision: MoverDecision.ACCEPTED,
+        executionStage: ExecutionStage.ON_THE_WAY,
+      },
+      data: {
+        moverLatitude: dto.latitude,
+        moverLongitude: dto.longitude,
+        moverLocationUpdatedAt: updatedAt,
+      },
+    });
+    if (update.count === 0) {
+      throw new ConflictException(notTrackable);
+    }
+
+    const moverLocation = {
+      latitude: dto.latitude,
+      longitude: dto.longitude,
+      updatedAt: updatedAt.toISOString(),
+    };
+    this.trackingEvents.publishLocation({
+      orderId,
+      payload: {
+        orderNumber: order.orderNumber,
+        executionStage: ExecutionStage.ON_THE_WAY,
+        moverLocation,
+      },
+    });
+    return moverLocation;
+  }
+
+  private publishStage(
+    orderId: string,
+    order: { orderNumber: string; executionStage: ExecutionStage },
+  ) {
+    this.trackingEvents.publishStage({
+      orderId,
+      payload: {
+        orderNumber: order.orderNumber,
+        executionStage: order.executionStage,
+      },
     });
   }
 }

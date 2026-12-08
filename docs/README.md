@@ -11,6 +11,7 @@ project context.
    map and the main communication paths.
 4. [Engineering decisions](DECISIONS.md) — decisions and why they were made.
 5. [API reference](API_REFERENCE.md) — implemented routes and contracts.
+   See also [Live tracking](LIVE_TRACKING.md) for the map/WebSocket contract.
 6. [Prisma schema guide](PRISMA_SCHEMA_GUIDE.md) — data model and invariants.
 7. [Implementation status](IMPLEMENTATION_STATUS.md) — implemented behavior
    and explicitly out-of-scope work.

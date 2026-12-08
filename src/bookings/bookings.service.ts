@@ -9,6 +9,7 @@ import { BoxStatus, Prisma } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
+import { buildTrackingView, trackingViewSelect } from '../tracking/tracking-view';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { EstimateBookingDto } from './dto/estimate-booking.dto';
 import { QueryBookingsDto } from './dto/query-bookings.dto';
@@ -23,6 +24,10 @@ const bookingSelect = {
   dropoffFloor: true,
   roomsCount: true,
   boxesCount: true,
+  pickupLatitude: true,
+  pickupLongitude: true,
+  dropoffLatitude: true,
+  dropoffLongitude: true,
   pickupScheduledAt: true,
   scheduledAt: true,
   moverDecision: true,
@@ -108,6 +113,10 @@ export class BookingsService {
               dropoffFloor: dto.dropoffFloor,
               roomsCount: dto.roomsCount,
               boxesCount: dto.boxesCount,
+              pickupLatitude: dto.pickupLatitude ?? null,
+              pickupLongitude: dto.pickupLongitude ?? null,
+              dropoffLatitude: dto.dropoffLatitude ?? null,
+              dropoffLongitude: dto.dropoffLongitude ?? null,
               pickupScheduledAt: dto.pickupScheduledAt
                 ? new Date(dto.pickupScheduledAt)
                 : null,
@@ -162,6 +171,10 @@ export class BookingsService {
           pickupFloor: order.pickupFloor,
           dropoffFloor: order.dropoffFloor,
           roomsCount: order.roomsCount,
+          pickupLatitude: order.pickupLatitude,
+          pickupLongitude: order.pickupLongitude,
+          dropoffLatitude: order.dropoffLatitude,
+          dropoffLongitude: order.dropoffLongitude,
           pickupScheduledAt: order.pickupScheduledAt,
           scheduledAt: order.scheduledAt,
         },
@@ -231,6 +244,19 @@ export class BookingsService {
     });
     if (!order) throw new NotFoundException('Booking not found.');
     return order;
+  }
+
+  /**
+   * Live-tracking snapshot for the customer who owns the order. Returns 404
+   * for unknown orders and for orders that belong to someone else.
+   */
+  async trackMine(orderNumber: string, userId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { orderNumber, customerId: userId },
+      select: trackingViewSelect,
+    });
+    if (!order) throw new NotFoundException('Booking not found.');
+    return buildTrackingView(order);
   }
 
   private throwIfPricingUnavailable(error: unknown): void {

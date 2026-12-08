@@ -81,7 +81,7 @@ describe('BookingsService', () => {
     $transaction: jest.fn(),
     pricingConfig: createWriteMethods(),
     service: createWriteMethods(),
-    order: createWriteMethods(),
+    order: { ...createWriteMethods(), findFirst: jest.fn() },
     orderService: createWriteMethods(),
     orderBox: createWriteMethods(),
   };
@@ -353,5 +353,85 @@ describe('BookingsService', () => {
     expect(transaction.order.create).toHaveBeenCalledTimes(1);
     expect(transaction.orderService.createMany).toHaveBeenCalledTimes(1);
     expect(transaction.order.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it('stores the pickup and dropoff coordinates sent with the booking', async () => {
+    await service.create(
+      Object.assign({}, bookingDto, {
+        pickupLatitude: 36.1955,
+        pickupLongitude: 37.1315,
+        dropoffLatitude: 36.2085,
+        dropoffLongitude: 37.1475,
+      }),
+      'authenticated-customer',
+    );
+
+    expect(transaction.order.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          pickupLatitude: 36.1955,
+          pickupLongitude: 37.1315,
+          dropoffLatitude: 36.2085,
+          dropoffLongitude: 37.1475,
+        }),
+      }),
+    );
+  });
+
+  it('stores null coordinates when the booking does not send any', async () => {
+    await service.create(bookingDto, 'authenticated-customer');
+
+    expect(transaction.order.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          pickupLatitude: null,
+          pickupLongitude: null,
+          dropoffLatitude: null,
+          dropoffLongitude: null,
+        }),
+      }),
+    );
+  });
+
+  describe('trackMine', () => {
+    const trackedOrder = {
+      orderNumber: 'KGB-1',
+      executionStage: 'ON_THE_WAY',
+      pickupLatitude: 36.1955,
+      pickupLongitude: 37.1315,
+      dropoffLatitude: 36.2085,
+      dropoffLongitude: 37.1475,
+      moverLatitude: 36.2,
+      moverLongitude: 37.14,
+      moverLocationUpdatedAt: new Date('2026-12-08T10:00:00.000Z'),
+    };
+
+    it('returns the tracking snapshot of an order owned by the customer', async () => {
+      prisma.order.findFirst.mockResolvedValue(trackedOrder);
+
+      await expect(service.trackMine('KGB-1', 'customer-a')).resolves.toEqual({
+        orderNumber: 'KGB-1',
+        executionStage: 'ON_THE_WAY',
+        pickup: { latitude: 36.1955, longitude: 37.1315 },
+        dropoff: { latitude: 36.2085, longitude: 37.1475 },
+        moverLocation: {
+          latitude: 36.2,
+          longitude: 37.14,
+          updatedAt: '2026-12-08T10:00:00.000Z',
+        },
+      });
+      expect(prisma.order.findFirst).toHaveBeenCalledWith({
+        where: { orderNumber: 'KGB-1', customerId: 'customer-a' },
+        select: expect.any(Object),
+      });
+    });
+
+    it('returns not found for unknown orders and for other customers', async () => {
+      prisma.order.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.trackMine('KGB-1', 'someone-else'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 });

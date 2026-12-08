@@ -114,6 +114,10 @@ model Order {
   dropoffFloor      Int?
   roomsCount        Int?
   boxesCount        Int
+  pickupLatitude    Float?
+  pickupLongitude   Float?
+  dropoffLatitude   Float?
+  dropoffLongitude  Float?
   pickupScheduledAt DateTime?
   scheduledAt       DateTime
   moverDecision     MoverDecision  @default(PENDING)
@@ -122,6 +126,10 @@ model Order {
   boxRentalPrice    Decimal?       @db.Decimal(10, 2)
   servicesTotal     Decimal        @default(0.00) @db.Decimal(10, 2)
   estimatedTotal    Decimal        @db.Decimal(10, 2)
+  // Latest GPS position reported by the assigned mover; exposed only while ON_THE_WAY
+  moverLatitude          Float?
+  moverLongitude         Float?
+  moverLocationUpdatedAt DateTime?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 

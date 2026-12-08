@@ -23,6 +23,7 @@ describe('MoverOrdersController (HTTP)', () => {
     listMoverOrders: jest.fn(),
     decideMoverOrder: jest.fn(),
     updateMoverOrderStage: jest.fn(),
+    updateMoverLocation: jest.fn(),
   };
 
   const moverId = '9b03a836-8d75-4bbc-8ac7-8cb638e3c04b';
@@ -233,5 +234,57 @@ describe('MoverOrdersController (HTTP)', () => {
       .expect(403);
 
     expect(ordersService.updateMoverOrderStage).not.toHaveBeenCalled();
+  });
+
+  describe('PATCH /mover/orders/:id/location', () => {
+    it('passes the authenticated mover id and the coordinates to the service', async () => {
+      const stored = {
+        latitude: 33.512,
+        longitude: 36.277,
+        updatedAt: '2026-12-08T10:00:00.000Z',
+      };
+      ordersService.updateMoverLocation.mockResolvedValue(stored);
+
+      const response = await request(app.getHttpServer())
+        .patch(`/api/v1/mover/orders/${orderId}/location`)
+        .set('Authorization', 'Bearer mover-token')
+        .send({ latitude: 33.512, longitude: 36.277 })
+        .expect(200);
+
+      expect(response.body).toEqual({
+        success: true,
+        message: 'Request completed successfully',
+        data: stored,
+      });
+      expect(ordersService.updateMoverLocation).toHaveBeenCalledWith(
+        orderId,
+        moverId,
+        { latitude: 33.512, longitude: 36.277 },
+      );
+    });
+
+    it.each([
+      [{ latitude: 91, longitude: 36 }],
+      [{ latitude: 33, longitude: -181 }],
+      [{ latitude: '33', longitude: 36 }],
+      [{ latitude: 33 }],
+      [{ latitude: 33, longitude: 36, extra: true }],
+    ])('rejects invalid coordinates %j', async (body) => {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/mover/orders/${orderId}/location`)
+        .set('Authorization', 'Bearer mover-token')
+        .send(body)
+        .expect(400);
+      expect(ordersService.updateMoverLocation).not.toHaveBeenCalled();
+    });
+
+    it('does not let an admin token report a mover location', async () => {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/mover/orders/${orderId}/location`)
+        .set('Authorization', 'Bearer admin-token')
+        .send({ latitude: 33, longitude: 36 })
+        .expect(403);
+      expect(ordersService.updateMoverLocation).not.toHaveBeenCalled();
+    });
   });
 });

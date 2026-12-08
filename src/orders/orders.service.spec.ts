@@ -15,6 +15,7 @@ import { AssignMoverDto } from './dto/assign-mover.dto';
 import { MoverDecisionDto } from './dto/mover-decision.dto';
 import { QueryMoverOrdersDto } from './dto/query-mover-orders.dto';
 import { QueryOrdersDto } from './dto/query-orders.dto';
+import { TrackingEvents } from '../tracking/tracking-events';
 import { OrdersService } from './orders.service';
 
 describe('OrdersService', () => {
@@ -44,7 +45,14 @@ describe('OrdersService', () => {
       findMany: jest.fn(),
       count: jest.fn(),
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
     },
+  };
+
+  const trackingEvents = {
+    publishLocation: jest.fn(),
+    publishStage: jest.fn(),
   };
 
   const moverId = '9b03a836-8d75-4bbc-8ac7-8cb638e3c04b';
@@ -57,7 +65,11 @@ describe('OrdersService', () => {
     );
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [OrdersService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: TrackingEvents, useValue: trackingEvents },
+      ],
     }).compile();
 
     service = module.get(OrdersService);
@@ -596,5 +608,131 @@ describe('OrdersService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
     expect(transaction.orderStageLog.create).not.toHaveBeenCalled();
     expect(transaction.order.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it('publishes a stage event after a mover advances the stage', async () => {
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      executionStage: ExecutionStage.PACKING,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 1 });
+    transaction.order.findUniqueOrThrow.mockResolvedValue({
+      id: orderId,
+      orderNumber: 'KGB-1',
+      executionStage: ExecutionStage.ON_THE_WAY,
+    });
+
+    await service.updateMoverOrderStage(
+      orderId,
+      moverId,
+      ExecutionStage.ON_THE_WAY,
+    );
+
+    expect(trackingEvents.publishStage).toHaveBeenCalledWith({
+      orderId,
+      payload: { orderNumber: 'KGB-1', executionStage: 'ON_THE_WAY' },
+    });
+  });
+
+  it('does not publish a stage event when the stage update fails', async () => {
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      executionStage: ExecutionStage.NOT_STARTED,
+    });
+    transaction.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.updateMoverOrderStage(orderId, moverId, ExecutionStage.PACKING),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(trackingEvents.publishStage).not.toHaveBeenCalled();
+  });
+
+  describe('updateMoverLocation', () => {
+    const dto = { latitude: 33.512, longitude: 36.277 };
+    const onTheWay = {
+      id: orderId,
+      orderNumber: 'KGB-1',
+      moverDecision: MoverDecision.ACCEPTED,
+      executionStage: ExecutionStage.ON_THE_WAY,
+    };
+
+    it('stores the position and publishes it to watchers', async () => {
+      prisma.order.findFirst.mockResolvedValue(onTheWay);
+      prisma.order.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.updateMoverLocation(orderId, moverId, dto);
+
+      expect(prisma.order.findFirst).toHaveBeenCalledWith({
+        where: { id: orderId, moverId },
+        select: expect.any(Object),
+      });
+      expect(prisma.order.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: orderId,
+          moverId,
+          moverDecision: MoverDecision.ACCEPTED,
+          executionStage: ExecutionStage.ON_THE_WAY,
+        },
+        data: {
+          moverLatitude: 33.512,
+          moverLongitude: 36.277,
+          moverLocationUpdatedAt: expect.any(Date),
+        },
+      });
+      expect(result).toEqual({
+        latitude: 33.512,
+        longitude: 36.277,
+        updatedAt: expect.any(String),
+      });
+      expect(trackingEvents.publishLocation).toHaveBeenCalledWith({
+        orderId,
+        payload: {
+          orderNumber: 'KGB-1',
+          executionStage: ExecutionStage.ON_THE_WAY,
+          moverLocation: result,
+        },
+      });
+    });
+
+    it('returns not found for orders not assigned to this mover', async () => {
+      prisma.order.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updateMoverLocation(orderId, moverId, dto),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.order.updateMany).not.toHaveBeenCalled();
+      expect(trackingEvents.publishLocation).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [MoverDecision.ACCEPTED, ExecutionStage.PACKING],
+      [MoverDecision.ACCEPTED, ExecutionStage.DELIVERED],
+      [MoverDecision.PENDING, ExecutionStage.ON_THE_WAY],
+    ])(
+      'rejects location updates when decision=%s and stage=%s',
+      async (moverDecision, executionStage) => {
+        prisma.order.findFirst.mockResolvedValue({
+          ...onTheWay,
+          moverDecision,
+          executionStage,
+        });
+
+        await expect(
+          service.updateMoverLocation(orderId, moverId, dto),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(prisma.order.updateMany).not.toHaveBeenCalled();
+        expect(trackingEvents.publishLocation).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns conflict if the stage changes before the update lands', async () => {
+      prisma.order.findFirst.mockResolvedValue(onTheWay);
+      prisma.order.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.updateMoverLocation(orderId, moverId, dto),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(trackingEvents.publishLocation).not.toHaveBeenCalled();
+    });
   });
 });

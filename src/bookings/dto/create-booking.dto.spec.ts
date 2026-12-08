@@ -167,4 +167,60 @@ describe('CreateBookingDto', () => {
 
     expect(errors.map((error) => error.property)).toContain('serviceId');
   });
+
+  describe('GPS coordinates', () => {
+    const withCoordinates = {
+      ...validBooking,
+      pickupLatitude: 36.1955,
+      pickupLongitude: 37.1315,
+      dropoffLatitude: 36.2085,
+      dropoffLongitude: 37.1475,
+    };
+
+    it('accepts a booking without coordinates', async () => {
+      const dto = plainToInstance(CreateBookingDto, validBooking);
+      await expect(validate(dto)).resolves.toHaveLength(0);
+    });
+
+    it('accepts both coordinate pairs', async () => {
+      const dto = plainToInstance(CreateBookingDto, withCoordinates);
+      await expect(validate(dto)).resolves.toHaveLength(0);
+    });
+
+    it('accepts explicit nulls', async () => {
+      const dto = plainToInstance(CreateBookingDto, {
+        ...validBooking,
+        pickupLatitude: null,
+        pickupLongitude: null,
+      });
+      await expect(validate(dto)).resolves.toHaveLength(0);
+    });
+
+    it.each([
+      ['pickupLatitude', 90.5],
+      ['pickupLatitude', -91],
+      ['pickupLongitude', 180.1],
+      ['dropoffLatitude', 'abc'],
+      ['dropoffLongitude', -200],
+    ])('rejects %s = %p', async (field, value) => {
+      const dto = plainToInstance(CreateBookingDto, {
+        ...withCoordinates,
+        [field]: value,
+      });
+      const errors = await validate(dto);
+      expect(errors.map((error) => error.property)).toContain(field);
+    });
+
+    it.each([
+      ['pickupLatitude', 'pickupLongitude'],
+      ['dropoffLongitude', 'dropoffLatitude'],
+    ])('requires %s to be sent together with %s', async (sent, missing) => {
+      const dto = plainToInstance(CreateBookingDto, {
+        ...validBooking,
+        [sent]: 10,
+      });
+      const errors = await validate(dto);
+      expect(errors.map((error) => error.property)).toContain(missing);
+    });
+  });
 });
