@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 
+// this function
 export function getRequiredSecret(
   configService: ConfigService,
   key: 'JWT_SECRET' | 'JWT_REFRESH_SECRET',

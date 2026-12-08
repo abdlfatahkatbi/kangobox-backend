@@ -4,6 +4,8 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { AppIoAdapter } from './common/adapters/app-io.adapter';
+import { getAllowedOrigins } from './common/allowed-origins';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { createSwaggerDocument } from './swagger/swagger-document';
@@ -27,19 +29,13 @@ async function bootstrap() {
 
   // Comma-separated list so the API stays reachable from the dev server and
   // from a tunnelled origin at the same time.
-  const allowedOrigins = (
-    process.env.ALLOWED_ORIGINS ??
-    process.env.FRONTEND_URL ??
-    'http://localhost:5173'
-  )
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
-
   app.enableCors({
-    origin: allowedOrigins,
+    origin: getAllowedOrigins(),
     credentials: true,
   });
+
+  // Live order tracking (Socket.IO) shares the HTTP port and the CORS allow list.
+  app.useWebSocketAdapter(new AppIoAdapter(app));
 
   app.useGlobalPipes(
     new ValidationPipe({

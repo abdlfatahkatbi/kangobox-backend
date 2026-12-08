@@ -19,8 +19,9 @@ controller, service, and spec files under `src/`.
 
 ## 2. REST polling for tracking
 
-**Decision:** Public order tracking uses REST polling. WebSockets are not part
-of the current scope.
+**Decision:** Public order tracking uses REST polling. Live map tracking
+(mover position) additionally uses an authenticated Socket.IO WebSocket; see
+[Live Tracking](LIVE_TRACKING.md).
 
 **Reason:** Order status is exposed as a small, allowlisted snapshot and can be
 refreshed by the client without maintaining a persistent connection.

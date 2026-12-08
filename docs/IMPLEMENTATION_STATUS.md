@@ -94,6 +94,12 @@ This document separates verified implementation from planned or proposed work. T
 - The owning customer can list their bookings and read an individual owned booking.
 - The full lifecycle E2E test covers real PostgreSQL migrations, booking, mover decisions and stages, admin stage correction, box QR scanning, and public tracking.
 
+### Live map tracking
+
+- Bookings can store pickup and dropoff GPS coordinates (optional, validated).
+- The assigned mover reports the current position with `PATCH /mover/orders/:id/location` while the order is `ON_THE_WAY`; only the latest position is stored.
+- Customers read `GET /bookings/:orderNumber/tracking`; customers, the assigned mover, and admins receive live `location` and `stage` events over an authenticated Socket.IO WebSocket (`/tracking`). See [Live Tracking](LIVE_TRACKING.md).
+
 ## Not Yet Implemented or Not Verified
 
 - External deployment configuration and production environment settings are not managed by the application's repository code. Verify them in the hosting environment before deployment.

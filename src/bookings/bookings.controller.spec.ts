@@ -16,6 +16,7 @@ describe('BookingsController', () => {
     create: jest.fn(),
     listMine: jest.fn(),
     findOneMine: jest.fn(),
+    trackMine: jest.fn(),
   };
   let controller: BookingsController;
 
@@ -34,6 +35,10 @@ describe('BookingsController', () => {
   const listHandler = Object.getOwnPropertyDescriptor(
     BookingsController.prototype,
     'listMine',
+  )?.value;
+  const trackHandler = Object.getOwnPropertyDescriptor(
+    BookingsController.prototype,
+    'trackMine',
   )?.value;
   const findOneHandler = Object.getOwnPropertyDescriptor(
     BookingsController.prototype,
@@ -92,6 +97,7 @@ describe('BookingsController', () => {
   it.each([
     ['listMine', listHandler],
     ['findOne', findOneHandler],
+    ['trackMine', trackHandler],
   ])(
     'requires JWT authentication and the CUSTOMER role on %s',
     (_name, handler) => {
@@ -125,5 +131,11 @@ describe('BookingsController', () => {
       '00000000-0000-4000-8000-000000000000',
       'customer-a',
     );
+  });
+
+  it('scopes live tracking to the authenticated customer identity', async () => {
+    await controller.trackMine('KGB-1', { id: 'customer-a' });
+
+    expect(bookingsService.trackMine).toHaveBeenCalledWith('KGB-1', 'customer-a');
   });
 });

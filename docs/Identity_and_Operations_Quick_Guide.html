@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Identity &amp; Operations — الشرح السريع</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm 10mm 12mm 10mm; }
+  @page erdpage { size: A4 landscape; margin: 9mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body {
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    color: #1f2937; font-size: 9.6pt; line-height: 1.5;
+    margin: 0; background: #eef2f7;
+  }
+  .sheet {
+    width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff;
+    padding: 10mm 11mm 12mm;
+  }
+  .printbar {
+    position: fixed; top: 10px; left: 10px; z-index: 99;
+    background: #0f2c4c; color: #fff; border: 0; border-radius: 8px;
+    padding: 8px 14px; font-family: inherit; font-size: 9pt; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(15,44,76,.25);
+  }
+  @media print {
+    body { background: #fff; }
+    .sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+    .printbar { display: none; }
+    .noprint { display: none !important; }
+  }
+
+  .hero {
+    background: linear-gradient(120deg, #0f2c4c 0%, #1b4f7a 65%, #2a6f97 100%);
+    color: #fff; border-radius: 12px; padding: 13px 16px 12px; margin-bottom: 8px;
+  }
+  .hero .kicker { font-size: 8.2pt; opacity: .85; letter-spacing: .4px; }
+  .hero h1 { font-size: 17.5pt; margin: 1px 0 3px; line-height: 1.2; }
+  .hero .sub { font-size: 9.2pt; opacity: .93; }
+  .hero .chips { margin-top: 7px; }
+  .chip {
+    display: inline-block; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3);
+    color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 7.8pt; margin: 2px 3px 0 0;
+  }
+
+  h2 {
+    font-size: 11.6pt; color: #0f2c4c; margin: 11px 0 6px;
+    padding-right: 8px; border-right: 4px solid #2a6f97; page-break-after: avoid;
+  }
+  h2 .n {
+    display: inline-block; background: #2a6f97; color: #fff; border-radius: 5px;
+    font-size: 8.5pt; padding: 0 6px; margin-left: 6px; vertical-align: 1.5px;
+  }
+  h3 { font-size: 9.8pt; margin: 0 0 3px; color: #0f2c4c; }
+  p { margin: 3px 0 6px; }
+  .muted { color: #64748b; font-size: 8.4pt; }
+
+  .grid2 { display: flex; gap: 7px; }
+  .grid2 > * { flex: 1 1 0; min-width: 0; }
+  .card {
+    border: 1px solid #e2e8f0; border-radius: 9px; padding: 7px 9px;
+    background: #fff; page-break-inside: avoid;
+  }
+  .card.soft { background: #f8fafc; }
+  .card .top { display: flex; align-items: baseline; gap: 6px; margin-bottom: 3px; }
+  .icon {
+    flex: 0 0 auto; width: 17px; height: 17px; border-radius: 5px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 8.4pt; font-weight: 700; color: #fff; background: #2a6f97;
+  }
+  .icon.red { background: #b42318; } .icon.green { background: #067647; }
+  .icon.amber { background: #b45309; } .icon.violet { background: #6d28d9; }
+
+  code, .mono {
+    direction: ltr; unicode-bidi: isolate; font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 8.1pt; background: #f1f5f9; color: #0f172a;
+    border: 1px solid #e2e8f0; border-radius: 4px; padding: 0 3px;
+  }
+  .codeblock {
+    direction: ltr; text-align: left; background: #0f172a; color: #e2e8f0;
+    border-radius: 6px; padding: 6px 9px; font-family: Consolas, monospace;
+    font-size: 7.9pt; line-height: 1.45; margin: 4px 0 2px; page-break-inside: avoid;
+  }
+  .codeblock .c { color: #94a3b8; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin: 3px 0 5px; }
+  th { background: #0f2c4c; color: #fff; text-align: right; padding: 4px 6px; font-size: 8.3pt; }
+  td { border: 1px solid #e2e8f0; padding: 3px 6px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr, .card, .avoid { page-break-inside: avoid; }
+  ul, ol { margin: 3px 0 6px; padding-right: 16px; }
+  li { margin: 2px 0; }
+
+  .pill { display: inline-block; border-radius: 999px; padding: 0 6px; font-size: 7.6pt; font-weight: 700; white-space: nowrap; }
+  .pill.blue { background: #e8f1fb; color: #1b4f7a; border: 1px solid #cfe2f6; }
+  .pill.green { background: #e9f7ef; color: #067647; border: 1px solid #bfe6cf; }
+  .pill.red { background: #fdecec; color: #b42318; border: 1px solid #f7c6c2; }
+  .pill.amber { background: #fff7e6; color: #92400e; border: 1px solid #fde68a; }
+
+  .note { border-radius: 8px; padding: 7px 10px; font-size: 8.9pt; page-break-inside: avoid; }
+  .note.blue { background: #f1f6fb; border: 1px solid #d6e4f0; }
+  .note.green { background: #f0fdf4; border: 1px solid #bbf7d0; }
+  .note.amber { background: #fffbeb; border: 1px solid #fde68a; }
+
+  /* Architecture chain */
+  .chain { display: flex; align-items: stretch; gap: 4px; direction: rtl; }
+  .node {
+    flex: 1 1 0; text-align: center; border: 1px solid #cbd5e1; background: #fff;
+    border-radius: 7px; padding: 5px 3px; min-width: 0;
+  }
+  .node b { display: block; font-size: 8.6pt; color: #0f2c4c; }
+  .node span { font-size: 7.3pt; color: #64748b; }
+  .arrow { align-self: center; color: #2a6f97; font-weight: 800; font-size: 11pt; }
+  .globalrow { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+  .gpill {
+    background: #eef6fc; border: 1px solid #d3e6f5; color: #1b4f7a;
+    border-radius: 5px; padding: 1px 6px; font-size: 7.4pt;
+  }
+
+  /* Flow */
+  .flow { display: flex; gap: 3px; align-items: stretch; direction: rtl; }
+  .fstep {
+    flex: 1 1 0; border: 1px solid #dbe4ee; border-radius: 8px; background: #fff;
+    padding: 6px 7px; position: relative; min-width: 0;
+  }
+  .fstep .num {
+    width: 17px; height: 17px; border-radius: 50%; background: #1b4f7a; color: #fff;
+    font-size: 8pt; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .fstep h4 { margin: 2px 0; font-size: 8.7pt; color: #0f2c4c; }
+  .fstep p { margin: 0; font-size: 7.7pt; color: #475569; line-height: 1.35; }
+  .farrow { align-self: center; color: #2a6f97; font-size: 12pt; font-weight: 800; }
+
+  .branch {
+    margin: 6px auto 0; max-width: 92%; border: 1.5px dashed #b42318;
+    background: #fff7f7; border-radius: 8px; padding: 5px 9px; font-size: 8.2pt;
+  }
+  .branch b { color: #b42318; }
+
+  .big { page-break-before: always; }
+  .erdpage { page: erdpage; page-break-before: always; }
+  .legend { display: flex; flex-wrap: wrap; gap: 5px 12px; font-size: 7.8pt; color: #475569; margin-top: 4px; }
+  .key { display: inline-block; font-weight: 700; font-size: 7.4pt; }
+  .key.pk { color: #b45309; } .key.fk { color: #1d4ed8; }
+  .key.uq { color: #047857; } .key.en { color: #6d28d9; }
+
+  .qa td:first-child { width: 32%; font-weight: 700; color: #0f2c4c; }
+  .timeline { display: flex; gap: 4px; }
+  .tl { flex: 1 1 0; border-top: 3px solid #2a6f97; background: #f8fafc; border-radius: 0 0 6px 6px; padding: 4px 6px; }
+  .tl b { display: block; font-size: 8.4pt; color: #0f2c4c; }
+  .tl span { font-size: 7.5pt; color: #64748b; }
+
+  .foot { margin-top: 9px; border-top: 1px solid #e2e8f0; padding-top: 4px; font-size: 7.6pt; color: #64748b; text-align: center; }
+</style>
+</head>
+<body>
+<button class="printbar noprint" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+
+<div class="sheet">
+
+  <div class="hero">
+    <div class="kicker">Kangobox Backend · Identity &amp; Operations</div>
+    <h1>الشرح السريع: أقسامي في 5 دقائق</h1>
+    <div class="sub">Users · Orders · قرار الـ Mover · Stage Logs · Tracking — مع أهم نقاط الأمان في Auth</div>
+    <div class="chips">
+      <span class="chip">NestJS</span><span class="chip">Prisma</span><span class="chip">PostgreSQL</span>
+      <span class="chip">JWT + Sessions</span><span class="chip">RBAC</span><span class="chip">Jest</span>
+    </div>
+  </div>
+
+  <h2><span class="n">0</span>المعمارية والـ Flow العام (30 ثانية)</h2>
+  <div class="chain">
+    <div class="node"><b>Client</b><span>Front / Swagger</span></div><div class="arrow">←</div>
+    <div class="node"><b>NestJS API</b><span>/api/v1</span></div><div class="arrow">←</div>
+    <div class="node"><b>Guards</b><span>JWT + Roles</span></div><div class="arrow">←</div>
+    <div class="node"><b>Controller</b><span>DTOs</span></div><div class="arrow">←</div>
+    <div class="node"><b>Service</b><span>Business Rules</span></div><div class="arrow">←</div>
+    <div class="node"><b>Prisma</b><span>ORM</span></div><div class="arrow">←</div>
+    <div class="node"><b>PostgreSQL</b><span>Data</span></div>
+  </div>
+  <div class="globalrow">
+    <span class="gpill">helmet</span><span class="gpill">CORS (ALLOWED_ORIGINS)</span>
+    <span class="gpill">ValidationPipe: whitelist + forbidNonWhitelisted</span>
+    <span class="gpill">ThrottlerGuard: 100/min افتراضي</span>
+    <span class="gpill">ResponseInterceptor (رد موحّد)</span>
+    <span class="gpill">AllExceptionsFilter (خطأ موحّد)</span>
+    <span class="gpill">trust proxy = 1 (IP الحقيقي)</span>
+  </div>
+
+  <div class="grid2" style="margin-top:6px">
+    <div class="card soft">
+      <h3>الأدوار الثلاثة</h3>
+      <table style="margin:0">
+        <tr><td><span class="pill red">ADMIN</span></td><td>إدارة الحسابات، الطلبات، تعيين الـ Mover، وتصحيح المرحلة</td></tr>
+        <tr><td><span class="pill blue">MOVER</span></td><td>يشوف طلباته فقط، يقبل/يرفض، ويقدّم المرحلة خطوة خطوة</td></tr>
+        <tr><td><span class="pill green">CUSTOMER</span></td><td>ينشئ الطلب ويتابعه بالـ orderNumber</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>مبدأ التصميم</h3>
+      <p style="margin:0">الكونترولر رفيع: <b>تحقق + صلاحيات + تفويض</b>. كل قاعدة عمل (وقواعد المنع) داخل <b>الـ Service</b> و<b>Transactions</b>، وقاعدة البيانات هي خط الدفاع الأخير عبر الـ constraints.</p>
+    </div>
+  </div>
+
+  <h2><span class="n">1</span>Auth — الأجزاء الخطيرة فقط</h2>
+  <div class="grid2">
+    <div class="card">
+      <div class="top"><span class="icon red">1</span><h3>كلمات السر والجلسات</h3></div>
+      <ul>
+        <li><b>bcrypt (12 rounds)</b> — لا يُرجع <code>passwordHash</code> بأي رد.</li>
+        <li><b>UserSession + sid</b> داخل الـ JWT: كل طلب يتأكد من <code>revokedAt</code> و<code>expiresAt</code> و<code>isActive</code> ⇒ <b>إلغاء فوري</b> لكل جهاز.</li>
+        <li><b>Access 15m / Refresh 7d</b> بسرّين منفصلين.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="top"><span class="icon red">2</span><h3>التوكنات وإعادة التعيين</h3></div>
+      <ul>
+        <li><b>Rotation + كشف Reuse:</b> أي refresh مستعمل مرتين ⇒ إلغاء <b>كل</b> جلسات المستخدم.</li>
+        <li><b>Reset Token:</b> 256-bit، 15 دقيقة، <b>مرة واحدة</b>، مخزّن كـ hash، والعمليات داخل <b>Transaction</b>.</li>
+        <li><b>Rate limit:</b> دخول 10/د · تسجيل 5/د · نسيت/تعيين 3/د.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note blue" style="margin-top:5px">
+    <b>سلسلة الصلاحيات (RBAC):</b> <code>@UseGuards(JwtAuthGuard, RolesGuard)</code> ← الـ JWT يحدد المستخدم ← <code>@Roles(ADMIN)</code> تُخزَّن كـ metadata ← <code>RolesGuard</code> يقرأها ويقارنها بـ <code>user.role</code> ← <code>@CurrentUser()</code> يمرّر <code>req.user</code> للـ Service. يعني <b>ما في دور جاي من الـ body</b>.
+  </div>
+
+  <h2><span class="n">2</span>UsersModule — إدارة ADMIN و MOVER</h2>
+  <table>
+    <thead><tr><th style="width:30%">المسار</th><th style="width:16%">الدور</th><th>شو بيعمل</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /admin/movers</code></td><td><span class="pill red">ADMIN</span></td><td>إنشاء Mover + bcrypt + <code>role=MOVER</code> + إرجاع حقول آمنة فقط</td></tr>
+      <tr><td><code>GET /admin/movers?isActive=</code></td><td><span class="pill red">ADMIN</span></td><td>قائمة الـ Movers مع فلترة اختيارية (true/false فقط)</td></tr>
+      <tr><td><code>PATCH /admin/movers/:id/status</code></td><td><span class="pill red">ADMIN</span></td><td>تفعيل/تعطيل Mover (تعطيل فقط، مش حذف)</td></tr>
+      <tr><td><code>POST /admin/admins</code></td><td><span class="pill red">ADMIN</span></td><td>إنشاء Admin إضافي بنفس القواعد</td></tr>
+      <tr><td><code>GET /admin/admins</code></td><td><span class="pill red">ADMIN</span></td><td>قائمة الأدمنية + فلترة</td></tr>
+      <tr><td><code>PATCH /admin/admins/:id/status</code></td><td><span class="pill red">ADMIN</span></td><td>تفعيل/تعطيل أدمن — <b>ممنوع تعطيل نفسك</b></td></tr>
+      <tr><td><code>GET /admin/customers</code></td><td><span class="pill red">ADMIN</span></td><td>قائمة العملاء (قراءة فقط)</td></tr>
+    </tbody>
+  </table>
+  <div class="grid2">
+    <div class="card"><h3>نقاط مهمة</h3><ul style="margin:0">
+      <li><b>P2002 → 409</b>: تكرار الإيميل يُعالَج كـ Conflict مش خطأ 500.</li>
+      <li><b>safe select</b>: لا hash ولا session data بالردود.</li>
+      <li><b>updateMany مع role</b>: تعديل الحالة لا يطال إلا الدور الصحيح.</li>
+    </ul></div>
+    <div class="card soft"><h3>ليش تعطيل بدل حذف؟</h3><p style="margin:0">الحساب مرتبط بطلبات وسجلات (Foreign Keys). الحذف بيكسر التاريخ؛ التعطيل يمنع الدخول (<code>isActive=false</code>) ويحافظ على التدقيق.</p></div>
+  </div>
+
+  <h2><span class="n">3</span>OrdersModule — جهة الـ Admin</h2>
+  <table>
+    <thead><tr><th style="width:32%">المسار</th><th>المنطق المهم</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /admin/orders</code></td><td>فلترة بـ <code>moverDecision</code> و<code>executionStage</code> و<code>orderNumber</code> (contains, insensitive) + Pagination مع <code>total / totalPages</code></td></tr>
+      <tr><td><code>GET /admin/orders/:id</code></td><td>تفاصيل كاملة: العميل، الـ Mover، الخدمات، الصناديق، و<b>سجل المراحل مرتب تصاعدياً</b></td></tr>
+      <tr><td><code>PATCH /admin/orders/:id/assign-mover</code></td><td>داخل Transaction: الـ Mover لازم <b>MOVER + isActive</b>، والطلب لازم <b>PENDING</b></td></tr>
+      <tr><td><code>PATCH /admin/orders/:id/stage</code></td><td>تصحيح إداري: الطلب <b>ACCEPTED</b>، سبب إلزامي 1–500، ثم تحديث الصناديق</td></tr>
+    </tbody>
+  </table>
+  <div class="grid2">
+    <div class="card"><h3>حماية من تعارض الطلبات (Race Condition)</h3>
+      <p style="margin:0">التعيين ما بيعمل <code>update</code> أعمى — بيعمل <code>updateMany</code> بشرط <code>moverDecision: PENDING</code>. إذا حدا سبقك وقرّر، <code>count=0</code> ⇒ <span class="pill amber">409 Conflict</span> بدل ما تكتب فوق قراره.</p>
+    </div>
+    <div class="card"><h3>تصحيح المرحلة (Admin Override)</h3>
+      <p style="margin:0">الأدمن يقدر يصحّح أي مرحلة، لكن <b>مستحيل بدون سبب</b>. السبب يُخزَّن مع <code>previousStage</code> و<code>stage</code> في <code>OrderStageLog</code> — أي تعديل إداري موثّق.</p>
+    </div>
+  </div>
+
+  <h2><span class="n">4</span>قرار الـ Mover + تقدّم المراحل</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>القرار — مرة واحدة فقط</h3>
+      <ul>
+        <li><code>GET /mover/orders</code> — يرجّع <b>طلباته هو فقط</b> (<code>moverId</code> من الـ JWT).</li>
+        <li><code>POST /mover/orders/:id/decision</code> — شرط: الطلب مُسنَد له و<b>PENDING</b>.</li>
+        <li><b>REJECTED:</b> سبب إلزامي (بعد trim، حتى 500). <b>ACCEPTED:</b> ممنوع إرسال سبب.</li>
+        <li>التحديث <b>مشروط بـ PENDING</b> ⇒ لا يمكن تغيير قرار بعد تسجيله.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>المراحل — خطوة خطوة</h3>
+      <p style="margin:0 0 3px"><code>NOT_STARTED → PACKING → ON_THE_WAY → DELIVERED</code></p>
+      <ul>
+        <li>فقط للطلب <b>ACCEPTED</b> والمُسنَد لنفس الـ Mover.</li>
+        <li>لا تخطّي ولا رجوع: الخريطة المسموحة خطوة واحدة فقط.</li>
+        <li>كل انتقال داخل <b>Transaction</b>: تحديث الطلب + إنشاء <code>OrderStageLog</code> + تحديث كل الصناديق.</li>
+      </ul>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th style="width:30%">المرحلة</th><th style="width:25%">حالة الصناديق</th><th>المعنى</th></tr></thead>
+    <tbody>
+      <tr><td><code>NOT_STARTED</code></td><td><span class="pill amber">PENDING</span></td><td>الطلب جاهز ولم يبدأ التنفيذ</td></tr>
+      <tr><td><code>PACKING</code></td><td><span class="pill blue">PACKED</span></td><td>جاري التغليف والتجهيز</td></tr>
+      <tr><td><code>ON_THE_WAY</code></td><td><span class="pill blue">IN_TRANSIT</span></td><td>الشحنة على الطريق</td></tr>
+      <tr><td><code>DELIVERED</code></td><td><span class="pill green">DELIVERED</span></td><td>تم التسليم</td></tr>
+    </tbody>
+  </table>
+  <div class="note amber"><b>ليش Transaction؟</b> لأنه مستحيل يصير الطلب «تم التسليم» والصناديق لسا «قيد التغليف»، أو ينكتب سجل مرحلة بدون تغيير فعلي. إما الكل أو لا شيء.</div>
+
+  <h2><span class="n">5</span>TrackingModule — تتبّع عام وآمن</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3><code>GET /orders/track/:orderNumber</code></h3>
+      <ul style="margin:0">
+        <li><b>بدون تسجيل دخول</b> — العميل يشارك الرابط.</li>
+        <li>يرجّع 3 حقول فقط: <code>orderNumber</code> + <code>status</code> + <code>stage</code>.</li>
+        <li><b>لا</b> أسماء، <b>لا</b> هواتف، <b>لا</b> عناوين.</li>
+      </ul>
+    </div>
+    <div class="card soft">
+      <h3>ليش آمن بدون Auth؟</h3>
+      <p style="margin:0">الـ <code>orderNumber</code> عشوائي وصعب التخمين (مثال: <code>KGB-62C9…3F</code>)، و<b>unique</b>، والرد يعطي حالة عامة فقط. حتى لو انعرف الرقم، ما بينكشف بيانات شخصية. والرقم الغلط ⇒ <code>404</code>.</p>
+    </div>
+  </div>
+
+  <h2 class="big"><span class="n">6</span>رسمة الـ Flow — من الحجز للتسليم</h2>
+  <div class="flow">
+    <div class="fstep"><span class="num">1</span><h4>الحجز</h4><p><code>POST /bookings</code><br>ينشئ Order + <b>orderNumber</b><br>decision=PENDING<br>stage=NOT_STARTED</p></div>
+    <div class="farrow">←</div>
+    <div class="fstep"><span class="num">2</span><h4>الإدارة</h4><p>فلترة الطلبات<br><b>تعيين Mover نشط</b><br>فقط والطلب PENDING<br>داخل Transaction</p></div>
+    <div class="farrow">←</div>
+    <div class="fstep"><span class="num">3</span><h4>قرار الـ Mover</h4><p>يشوف طلباته فقط<br><b>قبول</b> أو <b>رفض + سبب</b><br>مرة واحدة فقط<br>PENDING → ACCEPTED/REJECTED</p></div>
+    <div class="farrow">←</div>
+    <div class="fstep"><span class="num">4</span><h4>التنفيذ</h4><p>NOT_STARTED → PACKING<br>→ ON_THE_WAY → DELIVERED<br>كل خطوة: StageLog + تحديث الصناديق</p></div>
+    <div class="farrow">←</div>
+    <div class="fstep"><span class="num">5</span><h4>التتبّع</h4><p><code>GET /orders/track/:no</code><br>عام بدون تسجيل<br>يعرض الحالة والمرحلة فقط</p></div>
+  </div>
+  <div class="branch"><b>فرع الرفض:</b> إذا رفض الـ Mover ⇒ يبقى الطلب <code>REJECTED</code> مع <code>rejectionReason</code> ويظهر للإدارة بالفلترة. <span class="muted">(إعادة التعيين مسموحة فقط والطلب PENDING، فالطلب المرفوض يحتاج قرار إداري/معالجة خارج هذا المسار.)</span></div>
+
+  <div class="note green" style="margin-top:6px">
+    <b>الخلاصة:</b> الحالة الوحيدة اللي بتتغيّر هي عبر مسار مسموح: <b>Admin يعيّن</b> → <b>Mover يقرر</b> → <b>Mover يقدّم خطوة</b> → <b>أو Admin يصحّح بسبب</b>. كل تغيير له صلاحية + شرط + سجل.
+  </div>
+
+  <div class="erdpage">
+  <h2><span class="n">7</span>ERD — العلاقات الأساسية</h2>
+  <svg viewBox="0 0 1180 700" width="100%" role="img" aria-label="ERD diagram">
+    <defs>
+      <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+      </marker>
+      <marker id="ard" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 z" fill="#b42318"/>
+      </marker>
+    </defs>
+    <style>
+      .ent { fill:#fff; stroke:#cbd5e1; stroke-width:1.2; }
+      .hdr { fill:#0f2c4c; }
+      .hdr2 { fill:#1b4f7a; }
+      .ttl { fill:#fff; font:700 14px "Segoe UI",Tahoma,sans-serif; }
+      .fld { fill:#1f2937; font:12px "Segoe UI",Tahoma,sans-serif; }
+      .tag { font:700 10px "Segoe UI",Tahoma,sans-serif; }
+      .rel { stroke:#64748b; stroke-width:1.4; fill:none; }
+      .reld { stroke:#b42318; stroke-width:1.3; fill:none; stroke-dasharray:5 4; }
+      .rlbl { fill:#475569; font:10px "Segoe UI",Tahoma,sans-serif; }
+      .cardlbl { fill:#0f2c4c; font:700 10.5px "Segoe UI",Tahoma,sans-serif; }
+    </style>
+
+    <!-- User -->
+    <g>
+      <rect class="ent" x="20" y="190" width="260" height="158" rx="8"/>
+      <path class="hdr" d="M20,198 a8,8 0 0 1 8,-8 h244 a8,8 0 0 1 8,8 v22 h-260 z"/>
+      <text class="ttl" x="32" y="212">User</text>
+      <text class="fld" x="32" y="243">id</text><text class="tag" x="268" y="243" text-anchor="end" fill="#b45309">PK</text>
+      <text class="fld" x="32" y="263">fullName</text>
+      <text class="fld" x="32" y="283">email</text><text class="tag" x="268" y="283" text-anchor="end" fill="#047857">UQ</text>
+      <text class="fld" x="32" y="303">passwordHash</text>
+      <text class="fld" x="32" y="323">role</text><text class="tag" x="268" y="323" text-anchor="end" fill="#6d28d9">ENUM</text>
+      <text class="fld" x="32" y="343">isActive</text>
+    </g>
+
+    <!-- UserSession -->
+    <g>
+      <rect class="ent" x="330" y="40" width="250" height="138" rx="8"/>
+      <path class="hdr2" d="M330,48 a8,8 0 0 1 8,-8 h234 a8,8 0 0 1 8,8 v22 h-250 z"/>
+      <text class="ttl" x="342" y="62">UserSession</text>
+      <text class="fld" x="342" y="93">id</text><text class="tag" x="568" y="93" text-anchor="end" fill="#b45309">PK</text>
+      <text class="fld" x="342" y="113">userId</text><text class="tag" x="568" y="113" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="342" y="133">refreshTokenHash</text>
+      <text class="fld" x="342" y="153">expiresAt / revokedAt</text>
+    </g>
+
+    <!-- PasswordResetToken -->
+    <g>
+      <rect class="ent" x="330" y="380" width="250" height="138" rx="8"/>
+      <path class="hdr2" d="M330,388 a8,8 0 0 1 8,-8 h234 a8,8 0 0 1 8,8 v22 h-250 z"/>
+      <text class="ttl" x="342" y="402">PasswordResetToken</text>
+      <text class="fld" x="342" y="433">id</text><text class="tag" x="568" y="433" text-anchor="end" fill="#b45309">PK</text>
+      <text class="fld" x="342" y="453">userId</text><text class="tag" x="568" y="453" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="342" y="473">tokenHash</text><text class="tag" x="568" y="473" text-anchor="end" fill="#047857">UQ</text>
+      <text class="fld" x="342" y="493">expiresAt / usedAt</text>
+    </g>
+
+    <!-- Order -->
+    <g>
+      <rect class="ent" x="650" y="140" width="270" height="198" rx="8"/>
+      <path class="hdr" d="M650,148 a8,8 0 0 1 8,-8 h254 a8,8 0 0 1 8,8 v22 h-270 z"/>
+      <text class="ttl" x="662" y="162">Order</text>
+      <text class="fld" x="662" y="193">id</text><text class="tag" x="908" y="193" text-anchor="end" fill="#b45309">PK</text>
+      <text class="fld" x="662" y="213">orderNumber</text><text class="tag" x="908" y="213" text-anchor="end" fill="#047857">UQ</text>
+      <text class="fld" x="662" y="233">customerId</text><text class="tag" x="908" y="233" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="662" y="253">moverId</text><text class="tag" x="908" y="253" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="662" y="273">moverDecision</text><text class="tag" x="908" y="273" text-anchor="end" fill="#6d28d9">ENUM</text>
+      <text class="fld" x="662" y="293">executionStage</text><text class="tag" x="908" y="293" text-anchor="end" fill="#6d28d9">ENUM</text>
+      <text class="fld" x="662" y="313">scheduledAt / estimatedTotal</text>
+    </g>
+
+    <!-- Service -->
+    <g>
+      <rect class="ent" x="950" y="20" width="200" height="118" rx="8"/>
+      <path class="hdr2" d="M950,28 a8,8 0 0 1 8,-8 h184 a8,8 0 0 1 8,8 v22 h-200 z"/>
+      <text class="ttl" x="962" y="42">Service</text>
+      <text class="fld" x="962" y="73">id</text><text class="tag" x="1138" y="73" text-anchor="end" fill="#b45309">PK</text>
+      <text class="fld" x="962" y="93">name</text><text class="tag" x="1138" y="93" text-anchor="end" fill="#047857">UQ</text>
+      <text class="fld" x="962" y="113">price / pricingUnit</text>
+    </g>
+
+    <!-- OrderService -->
+    <g>
+      <rect class="ent" x="950" y="180" width="200" height="138" rx="8"/>
+      <path class="hdr2" d="M950,188 a8,8 0 0 1 8,-8 h184 a8,8 0 0 1 8,8 v22 h-200 z"/>
+      <text class="ttl" x="962" y="202">OrderService</text>
+      <text class="fld" x="962" y="233">id</text><text class="tag" x="1138" y="233" text-anchor="end" fill="#b45309">PK</text>
+      <text class="fld" x="962" y="253">orderId</text><text class="tag" x="1138" y="253" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="962" y="273">serviceId</text><text class="tag" x="1138" y="273" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="962" y="293">quantity / unitPrice</text>
+    </g>
+
+    <!-- OrderBox -->
+    <g>
+      <rect class="ent" x="950" y="350" width="200" height="138" rx="8"/>
+      <path class="hdr2" d="M950,358 a8,8 0 0 1 8,-8 h184 a8,8 0 0 1 8,8 v22 h-200 z"/>
+      <text class="ttl" x="962" y="372">OrderBox</text>
+      <text class="fld" x="962" y="403">id</text><text class="tag" x="1138" y="403" text-anchor="end" fill="#b45309">PK</text>
+      <text class="fld" x="962" y="423">orderId</text><text class="tag" x="1138" y="423" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="962" y="443">boxCode</text><text class="tag" x="1138" y="443" text-anchor="end" fill="#047857">UQ</text>
+      <text class="fld" x="962" y="463">status</text><text class="tag" x="1138" y="463" text-anchor="end" fill="#6d28d9">ENUM</text>
+    </g>
+
+    <!-- OrderStageLog -->
+    <g>
+      <rect class="ent" x="650" y="430" width="270" height="158" rx="8"/>
+      <path class="hdr2" d="M650,438 a8,8 0 0 1 8,-8 h254 a8,8 0 0 1 8,8 v22 h-270 z"/>
+      <text class="ttl" x="662" y="452">OrderStageLog</text>
+      <text class="fld" x="662" y="483">id</text><text class="tag" x="908" y="483" text-anchor="end" fill="#b45309">PK</text>
+      <text class="fld" x="662" y="503">orderId</text><text class="tag" x="908" y="503" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="662" y="523">previousStage / stage</text><text class="tag" x="908" y="523" text-anchor="end" fill="#6d28d9">ENUM</text>
+      <text class="fld" x="662" y="543">changedBy</text><text class="tag" x="908" y="543" text-anchor="end" fill="#1d4ed8">FK</text>
+      <text class="fld" x="662" y="563">reason / changedAt</text>
+    </g>
+
+    <!-- PricingConfig -->
+    <g>
+      <rect class="ent" x="330" y="540" width="250" height="78" rx="8"/>
+      <path class="hdr2" d="M330,548 a8,8 0 0 1 8,-8 h234 a8,8 0 0 1 8,8 v22 h-250 z"/>
+      <text class="ttl" x="342" y="562">PricingConfig</text>
+      <text class="fld" x="342" y="593">id / boxRentalPrice</text>
+    </g>
+
+    <!-- Relations -->
+    <path class="rel" d="M280,220 H305 V110 H330" marker-end="url(#ar)"/>
+    <text class="rlbl" x="296" y="175">1:N</text>
+
+    <path class="rel" d="M280,260 H305 V450 H330" marker-end="url(#ar)"/>
+    <text class="rlbl" x="296" y="355">1:N</text>
+
+    <path class="rel" d="M280,300 H620 V205 H650" marker-end="url(#ar)"/>
+    <text class="rlbl" x="455" y="293">customerId</text>
+
+    <path class="rel" d="M280,330 H635 V275 H650" marker-end="url(#ar)"/>
+    <text class="rlbl" x="455" y="323">moverId</text>
+
+    <path class="rel" d="M920,220 H935 V250 H950" marker-end="url(#ar)"/>
+    <text class="rlbl" x="924" y="243">1:N</text>
+
+    <path class="rel" d="M1050,138 V180" marker-end="url(#ar)"/>
+    <text class="rlbl" x="1056" y="164">1:N</text>
+
+    <path class="rel" d="M920,300 H935 V420 H950" marker-end="url(#ar)"/>
+    <text class="rlbl" x="924" y="372">1:N</text>
+
+    <path class="rel" d="M785,338 V430" marker-end="url(#ar)"/>
+    <text class="rlbl" x="791" y="390">1:N</text>
+
+    <path class="reld" d="M650,570 H620 V670 H150 V348" marker-end="url(#ard)"/>
+    <text class="rlbl" x="470" y="663" fill="#b42318">changedBy (actor)</text>
+
+    <path class="reld" d="M580,585 H640 V338 H650" marker-end="url(#ard)"/>
+  </svg>
+  <div class="legend">
+    <span><span class="key pk">PK</span> مفتاح أساسي</span>
+    <span><span class="key fk">FK</span> مفتاح خارجي</span>
+    <span><span class="key uq">UQ</span> فريد</span>
+    <span><span class="key en">ENUM</span> تعداد</span>
+    <span>— خط متصل: علاقة FK</span>
+    <span>— خط متقطع أحمر: سجل تدقيق (changedBy) أو نسخ سعر (PricingConfig → Order)</span>
+  </div>
+  <p class="muted" style="margin-top:3px">ملاحظة: <code>customerId</code> و<code>moverId</code> قابلان للـ NULL لأن الطلب قد يُنشأ قبل ربط العميل أو قبل تعيين Mover. و<code>PricingConfig</code> مصدر عام لسعر صندوق التغليف ويُنسخ إلى الطلب وقت الإنشاء.</p>
+  </div>
+
+  <h2><span class="n">8</span>القواعد الثابتة (لو سألوك: «شو يمنع…؟»)</h2>
+  <table>
+    <thead><tr><th style="width:38%">المحاولة</th><th>النتيجة</th></tr></thead>
+    <tbody>
+      <tr><td>Mover يقرر طلب مش إله</td><td><code>404</code> — البحث بـ <code>{ id, moverId }</code> من التوكن</td></tr>
+      <tr><td>Mover يغيّر قراره بعد ما سجّله</td><td><span class="pill amber">409</span> — التحديث مشروط بـ <code>PENDING</code></td></tr>
+      <tr><td>رفض بدون سبب / قبول مع سبب</td><td><span class="pill red">400</span> — تحقق في DTO + Service</td></tr>
+      <tr><td>تخطّي مرحلة أو الرجوع</td><td><span class="pill amber">409</span> — خريطة انتقال خطوة واحدة</td></tr>
+      <tr><td>تعيين Mover لطلب غير PENDING</td><td><span class="pill amber">409</span> — شرط PENDING + Transaction</td></tr>
+      <tr><td>تصحيح مرحلة بدون سبب</td><td><span class="pill red">400</span> — سبب 1–500 إلزامي</td></tr>
+      <tr><td>أدمن يعطّل نفسه</td><td><span class="pill amber">409</span> — <code>id === currentAdminId</code></td></tr>
+      <tr><td>تعديل حالة حساب من دور تاني</td><td>لا يطاله — <code>updateMany</code> مع شرط <code>role</code></td></tr>
+      <tr><td>طلب تتبّع برقم غلط</td><td><code>404</code> — ولا بيانات إضافية بالرد</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">9</span>أسئلة متوقعة + سكربت الـ 5 دقائق</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>أسئلة سريعة</h3>
+      <table class="qa" style="margin:0">
+        <tr><td>ليش JWT + Session؟</td><td>نحتفظ بمزايا JWT (سرعة) ونضيف إلغاء فوري عبر الجلسة.</td></tr>
+        <tr><td>ليش Transactions؟</td><td>الطلب/السجل/الصناديق لازم يتغيروا معاً — لا حالة نصف مكتملة.</td></tr>
+        <tr><td>ليش optimistic update؟</td><td>يمنع الكتابة فوق قرار/مرحلة تغيّرت بين القراءة والكتابة.</td></tr>
+        <tr><td>ليش Tracking عام؟</td><td>مشاركة الحالة دون حساب، والرقم العشوائي + الحقول الثلاثة يحميان الخصوصية.</td></tr>
+        <tr><td>ليش ما في حذف مستخدمين؟</td><td>الحذف يكسر العلاقات؛ التعطيل يحفظ التدقيق ويمنع الدخول.</td></tr>
+      </table>
+    </div>
+    <div class="card soft">
+      <h3>توزيع الـ 5 دقائق</h3>
+      <div class="timeline">
+        <div class="tl"><b>0:45</b><span>المعمارية + الأدوار</span></div>
+        <div class="tl"><b>1:00</b><span>Auth (الأمان)</span></div>
+        <div class="tl"><b>0:40</b><span>Users</span></div>
+        <div class="tl"><b>1:15</b><span>Orders + Mover</span></div>
+        <div class="tl"><b>0:40</b><span>Tracking</span></div>
+        <div class="tl"><b>0:40</b><span>Flow + ERD</span></div>
+      </div>
+      <p style="margin:5px 0 0"><b>الجملة الافتتاحية:</b> «قسمي هو Identity &amp; Operations: مين المستخدم، ماذا يحق له، وكيف تتحرك الطلبات من الحجز حتى التسليم مع سجل تدقيق كامل.»</p>
+    </div>
+  </div>
+
+  <div class="foot">Kangobox Backend · Identity &amp; Operations · شرح سريع للجنة · 5 دقائق</div>
+</div>
+</body>
+</html>

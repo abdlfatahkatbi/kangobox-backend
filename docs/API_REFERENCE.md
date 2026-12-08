@@ -61,6 +61,7 @@ The endpoint returns the pre-aggregated counts needed by the dashboard home page
 | POST   | `/bookings`                  | CUSTOMER | Create an atomic booking with its boxes and price snapshots |
 | GET    | `/bookings`                  | CUSTOMER | List the authenticated customer's bookings                  |
 | GET    | `/bookings/:id`              | CUSTOMER | Read one booking owned by the authenticated customer        |
+| GET    | `/bookings/:orderNumber/tracking` | CUSTOMER | Live-tracking snapshot (pickup, dropoff, mover position) of the customer's own order |
 | GET    | `/orders/track/:orderNumber` | Public   | Read the order status and execution stage for REST polling  |
 
 Public tracking returns `{ orderNumber, status, stage }` only. Clients should poll every 15 seconds while an order is non-terminal, then stop after a `REJECTED` decision or `DELIVERED` stage. The global limit is 100 requests per 60 seconds per IP. The order number is a random, high-entropy identifier; personal contact details, addresses, box details, and internal IDs are not returned. Unknown order numbers return `404`.
@@ -125,6 +126,7 @@ The order detail endpoint includes `stageLogs` ordered from oldest to newest. Ea
 | GET    | `/mover/orders`              | MOVER          | List all orders assigned to the authenticated mover, including historical orders |
 | POST   | `/mover/orders/:id/decision` | Assigned MOVER | Accept or reject a pending assigned order                                        |
 | PATCH  | `/mover/orders/:id/stage`    | Assigned MOVER | Advance an accepted assigned order by one stage                                  |
+| PATCH  | `/mover/orders/:id/location` | Assigned MOVER | Report the current GPS position while the order is `ON_THE_WAY`                  |
 
 The dashboard summary includes assigned-order totals by mover decision and accepted-order execution stage. Its `orders` list supports `page` (default `1`), `limit` (default `20`, maximum `100`), `moverDecision`, and `executionStage` filters. The mover identity is taken from the access token; clients cannot provide another mover ID. Responses contain operational order, service, and box fields but exclude QR payloads and unrelated user/session data.
 
@@ -156,4 +158,6 @@ Admins may correct an accepted order to any different execution stage using `PAT
 
 Booking requests may include the optional floor and room-count fields.
 
-REST polling is the selected tracking approach; WebSockets are outside the current scope.
+Public status tracking (`/orders/track/:orderNumber`) remains REST polling. Live map tracking is described in [Live Tracking](LIVE_TRACKING.md): coordinates are stored with the booking, the assigned mover reports a position with `PATCH /mover/orders/:id/location`, and customers, the assigned mover, and admins receive it over a Socket.IO WebSocket (namespace `/tracking`) or by polling `GET /bookings/:orderNumber/tracking`.
+
+Booking requests may include the optional `pickupLatitude`, `pickupLongitude`, `dropoffLatitude`, and `dropoffLongitude` fields (WGS84 degrees: latitude -90 to 90, longitude -180 to 180). A latitude and its longitude must be sent together. They are returned in booking responses, mover order lists, and admin order details.

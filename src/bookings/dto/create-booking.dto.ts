@@ -17,6 +17,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { OptionalCoordinate } from '../../common/decorators/coordinate.decorator';
 import { MAX_BOXES, MAX_SERVICES } from './booking-limits';
 
 export class CreateBookingServiceDto {
@@ -88,6 +89,38 @@ export class CreateBookingDto {
   @Min(1)
   @Max(MAX_BOXES)
   boxesCount!: number;
+
+  @OptionalCoordinate(
+    'latitude',
+    'pickupLongitude',
+    36.1955,
+    'GPS latitude of the pickup location (-90 to 90).',
+  )
+  pickupLatitude?: number | null;
+
+  @OptionalCoordinate(
+    'longitude',
+    'pickupLatitude',
+    37.1315,
+    'GPS longitude of the pickup location (-180 to 180).',
+  )
+  pickupLongitude?: number | null;
+
+  @OptionalCoordinate(
+    'latitude',
+    'dropoffLongitude',
+    36.2085,
+    'GPS latitude of the dropoff location (-90 to 90).',
+  )
+  dropoffLatitude?: number | null;
+
+  @OptionalCoordinate(
+    'longitude',
+    'dropoffLatitude',
+    37.1475,
+    'GPS longitude of the dropoff location (-180 to 180).',
+  )
+  dropoffLongitude?: number | null;
 
   @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
